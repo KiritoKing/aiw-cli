@@ -2,6 +2,7 @@ package aiw
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,7 +26,34 @@ func RunWithIO(ctx context.Context, args []string, streams IO) error {
 		args = []string{}
 	}
 	root.SetArgs(args)
-	return root.ExecuteContext(ctx)
+	cmd, err := root.ExecuteContextC(ctx)
+	if err != nil && !errors.Is(err, errRulesDrift) {
+		for current := cmd; current != nil; current = current.Parent() {
+			if current.Parent() == root && current.Name() == "rules" {
+				return rulesCommandError{err}
+			}
+		}
+	}
+	return err
+}
+
+type rulesCommandError struct{ error }
+
+func (e rulesCommandError) Unwrap() error { return e.error }
+
+// ExitStatus translates a command error to a process exit code and whether to print it.
+func ExitStatus(err error) (code int, report bool) {
+	var rulesErr rulesCommandError
+	switch {
+	case err == nil:
+		return 0, false
+	case errors.Is(err, errRulesDrift):
+		return 1, false
+	case errors.As(err, &rulesErr):
+		return 2, true
+	default:
+		return 1, true
+	}
 }
 
 type commandOptions struct {
@@ -97,6 +125,7 @@ func newRootCommand(env commandEnv) *cobra.Command {
 		return r.syncAgents()
 	})))
 	root.AddCommand(agents)
+	root.AddCommand(newRulesCommand(runEnv))
 	workspace := commandGroup("workspace", "Manage the generated VS Code workspace")
 	workspace.AddCommand(leaf("sync", "Regenerate aiw.code-workspace", cobra.NoArgs, bind(func(r commandEnv, _ []string) error {
 		return r.syncWorkspace()

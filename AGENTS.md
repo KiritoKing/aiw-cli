@@ -10,6 +10,7 @@
 - 控制面与 Agent 推进 Propose、物化和任务分发；`materialize` 仅在全部已选业务仓 setup 成功后视为就绪。控制面的 cleanup script 调用 `change close`，其成功后才删除根 worktree。AIW 在释放业务仓前执行逐仓 cleanup。
 - 不实现 OpenSpec、Agent 控制、终端面板、业务提交、合并、push、PR 或发布流程。
 - 根仓 `AGENTS.md` 的 AIW 托管区块仅讲多仓 Git 规则；用户规则保留在区块外。默认 skill 安装交给社区 `npx skills`，缺少 Node/npx 时才使用有限的 Go 兜底；AIW 不维护 skill 更新器。
+- `aiw rules` 独立于 Agent Repo，根据规则仓的 profile 生成和检查分板块 `AGENTS.md` 快照，使用内置词表离线核算整份快照的 Token 预算。
 
 ## 实现位置
 
@@ -23,6 +24,7 @@
 - `internal/aiw/lifecycle.go`：工作区生命周期配置、逐仓 setup/cleanup、释放回退与执行状态。
 - `internal/aiw/git.go`、`lock.go`：可取消的系统 Git CLI 调用、脱敏诊断和文件锁。
 - `internal/aiw/agent_context.go`、`skill_install.go`：托管区块同步及默认/兜底 skill 安装。
+- `internal/aiw/rules.go`、`rules_config.go`、`rules_output.go`：分板块规则命令、标记合成和 Token 计数、严格 YAML 配置以及受保护的原子写入。
 - `docs/development.md`：现行开发上下文和变更文档约定；`HANDOFF.md`：当前活动交接。
 
 ## 开发规则
@@ -31,6 +33,7 @@
 - 创建业务 worktree 前核对清单、注册表、基线和分支冲突。删除前核对登记路径、Git common dir 和分支；有本地数据时按 CLI 风险确认处理。
 - 不在物化过程中隐式 fetch、clone、push 或提交外部流程写入的 `.aiw/change.yaml`。AIW 自己修改选择清单时只提交该文件。
 - 更新 Agent Repo 规则时只替换完整的 `<!-- aiw:start -->` / `<!-- aiw:end -->` 区块，保护区块外字节；兜底 skill 安装不覆盖已有不同内容的文件。
+- 分板块规则快照保留托管槽位外的原始字节。`rules check` 默认只读，写入前检查预算、源路径和输出并发变化，保留有效输出软链与目标权限。
 - 逐仓 setup/cleanup 命令优先读取当前工作区的 `aiw.yaml`，在业务仓 worktree 中执行。持久化脚本状态和 cleanup 定义。删除配置项后，用已登记的 Store 校验归属，并按状态快照或历史配置恢复 cleanup。脚本中不得递归调用 AIW Change 命令。`repair` 不自动重放结果未知的脚本。
 - 重大变更开始实现前，先在 `docs/` 新建带日期的设计记录，说明现状、目标、影响范围、兼容或迁移方式、数据安全边界和验收方法；产品边界、CLI 契约、持久化格式、worktree 生命周期或失败恢复语义变化都适用。现行架构有变化时同步更新 `docs/development.md`。已有日期的历史记录不回写。
 - 每次变更实现并验证后、交付前都更新根目录 `HANDOFF.md`，只保留当前活动的有效上下文、验证证据与剩余事项；长期工作日志另存为新的带日期 `docs/` 文档。面向用户的行为变化同时更新 `README.md`。

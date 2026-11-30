@@ -48,6 +48,38 @@ compdef _aiw aiw
 
 在 bash 中，加载 bash-completion 后执行 `source <(aiw completion bash)`，或将该命令加到 `~/.bashrc`。
 
+## 同步分板块 AGENTS.md
+
+`aiw rules generate` 将规则模块合成为快照，`aiw rules check` 只读检查快照漂移和 Token 预算。两者均可在普通目录运行，无需 `aiw.yaml`、`AIW_HOME`、Git 或 Node.js。以下命令从规则仓根目录读取配置。
+
+```bash
+aiw -C ~/rule-repo rules generate --profile codex -o rules/generated/codex/AGENTS.md
+aiw -C ~/rule-repo rules check --profile codex -o rules/generated/codex/AGENTS.md --json
+aiw -C ~/rule-repo rules check --profile codex -o rules/generated/codex/AGENTS.md --fix
+```
+
+`--source` 缺省为运行目录，也可指向含 `rules/config.yaml` 的仓库或直接含 `config.yaml` 的目录。`-o` / `--output` 缺省为运行目录下的 `AGENTS.md`，相对路径以 `-C` / `--cwd` 生效后的目录解析。
+
+```yaml
+version: 1
+defaults:
+  profile: default
+  placement: tail
+  max_tokens: 2000
+  tokenizer: o200k_base
+profiles:
+  default:
+    sections: ["*"]
+  codex:
+    sections: [shared, codex]
+```
+
+将各模块写为与 `config.yaml` 同级的 `sections/<id>.md`。显式 `sections` 列表决定顺序，省略或写 `["*"]` 时按模块名排序。`--sections shared,codex` 在所选 profile 内筛选并保留配置顺序。Tab 补全根据 `--source` 提供 profile，根据 profile 提供可选模块。
+
+已有托管块原位更新，块外字节保留。`--placement head|tail` 决定新增块的位置。`--max-tokens` 和 `--tokenizer o200k_base|cl100k_base` 覆盖配置值，使用内置词表离线统计完整快照。格式损坏或超预算时拒绝写入。输出为有效软链时更新其常规文件目标并保留软链和权限。
+
+退出码 0 表示检查通过、生成或修复成功。只读 `check` 遇到漂移或快照缺失时在 stdout 输出结果并返回 1。参数、输入、预算或写入错误返回 2。`--json` 输出 `status`、`profile`、`sections`、`placement`、`output`、`resolvedOutput`、`tokenizer`、`tokens`、`maxTokens`、`drift` 和 `updated`。`drift` 表示执行前存在漂移，`updated` 表示本次已写入。
+
 ## 初始化固定 Agent Repo
 
 ```bash

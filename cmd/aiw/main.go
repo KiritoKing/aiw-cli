@@ -14,8 +14,11 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := aiw.RunContext(ctx, os.Args[1:])
 	stop()
-	if err != nil {
+	code, report := aiw.ExitStatus(err)
+	if report {
 		fmt.Fprintln(os.Stderr, "aiw:", err)
-		os.Exit(1)
+	}
+	if code != 0 {
+		os.Exit(code)
 	}
 }

@@ -33,6 +33,7 @@ func TestCobraHelpAndArgumentValidationOutsideProject(t *testing.T) {
 	for _, args := range [][]string{
 		{"repo", "--help"}, {"change", "-h"}, {"change", "materialize", "--help"},
 		{"agents", "sync", "-h"}, {"doctor", "--help"},
+		{"rules", "--help"}, {"rules", "generate", "-h"}, {"rules", "check", "--help"},
 	} {
 		out, errOut, err := runCLI(root, args...)
 		if err != nil || !strings.Contains(out, "Usage:") || errOut != "" {
@@ -58,6 +59,53 @@ func TestCobraHelpAndArgumentValidationOutsideProject(t *testing.T) {
 	}
 	if _, err := os.Stat(home); !os.IsNotExist(err) {
 		t.Fatalf("help or argument validation created AIW_HOME: %v", err)
+	}
+}
+
+func TestCobraRulesExitStatusAndCompletion(t *testing.T) {
+	root := ruleFixture(t)
+	for _, args := range [][]string{
+		{"rules"}, {"rules", "unknown"}, {"rules", "--unknown"}, {"rules", "check", "extra"},
+		{"rules", "check", "--unknown"}, {"rules", "generate", "--fix"}, {"rules", "check", "--source"},
+		{"rules", "check", "-C", "missing"},
+	} {
+		out, stderr, err := runCLI(root, args...)
+		if code, report := ExitStatus(err); code != 2 || !report || out != "" || stderr != "" {
+			t.Fatalf("invalid %v: stdout=%q stderr=%q exit=%d report=%t err=%v", args, out, stderr, code, report, err)
+		}
+	}
+	if _, _, err := runCLI(root, "doctor", "--unknown"); err == nil {
+		t.Fatal("doctor accepted an unknown flag")
+	} else if code, report := ExitStatus(err); code != 1 || !report {
+		t.Fatalf("non-rules error: exit=%d report=%t err=%v", code, report, err)
+	}
+	if out, stderr, err := runCLI(root, "rules", "check", "--help"); err != nil || stderr != "" || !strings.Contains(out, "--fix") {
+		t.Fatalf("check help: stdout=%q stderr=%q err=%v", out, stderr, err)
+	}
+	if out, stderr, err := runCLI(root, "rules", "generate", "--help"); err != nil || stderr != "" || strings.Contains(out, "--fix") {
+		t.Fatalf("generate help: stdout=%q stderr=%q err=%v", out, stderr, err)
+	}
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"--source", ""}, ":16\n"},
+		{[]string{"--output", ""}, ":0\n"},
+		{[]string{"-o", ""}, ":0\n"},
+		{[]string{"--placement", "t"}, "tail\n:4\n"},
+		{[]string{"--tokenizer", "cl"}, "cl100k_base\n:4\n"},
+		{[]string{"--source", "rules", "--profile", "n"}, "narrow\n:4\n"},
+		{[]string{"--source", "missing", "--profile", ""}, ":4\n"},
+		{[]string{"--profile", "narrow", "--sections", ""}, "*\nbeta\n:4\n"},
+		{[]string{"--profile", "narrow", "--sections", "a"}, ":4\n"},
+		{[]string{"--sections", "alpha,b"}, "alpha,beta\n:4\n"},
+		{[]string{"--sections", "alpha,alpha,"}, ":4\n"},
+	} {
+		args := append([]string{"__complete", "-C", root, "rules", "check"}, tc.args...)
+		out, _, err := runCLI(filepath.Dir(root), args...)
+		if err != nil || out != tc.want {
+			t.Fatalf("completion %v: stdout=%q err=%v want %q", tc.args, out, err, tc.want)
+		}
 	}
 }
 
