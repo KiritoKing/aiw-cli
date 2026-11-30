@@ -110,6 +110,11 @@ func newRootCommand(env commandEnv) *cobra.Command {
 	}))
 	initCmd.ValidArgsFunction = completeDirectory
 	initCmd.Flags().BoolVar(&skipSkills, "skip-skills", false, "skip installing the default skills")
+	var withContext bool
+	initCmd.Flags().BoolVar(&withContext, "with-context", false, "enable opt-in Change context")
+	initCmd.RunE = bind(func(r commandEnv, args []string) error {
+		return r.initProject(args[0], skipSkills, withContext)
+	})
 	root.AddCommand(initCmd)
 	root.AddCommand(leaf("version", "Print the AIW version", cobra.NoArgs, func(cmd *cobra.Command, _ []string) error {
 		cmd.Println(buildVersion())
@@ -126,6 +131,7 @@ func newRootCommand(env commandEnv) *cobra.Command {
 	})))
 	root.AddCommand(agents)
 	root.AddCommand(newRulesCommand(runEnv))
+	root.AddCommand(newContextCommand(runEnv))
 	workspace := commandGroup("workspace", "Manage the generated VS Code workspace")
 	workspace.AddCommand(leaf("sync", "Regenerate aiw.code-workspace", cobra.NoArgs, bind(func(r commandEnv, _ []string) error {
 		return r.syncWorkspace()
@@ -253,6 +259,7 @@ func newRootCommand(env commandEnv) *cobra.Command {
 	}))
 	closeCmd.Flags().BoolVar(&closeOptions.AllowUnpushed, "allow-unpushed", false, "close when remote branch equality is unverified")
 	closeCmd.Flags().BoolVar(&closeOptions.Discard, "discard-changes", false, "discard local changes in AIW business worktrees")
+	closeCmd.Flags().BoolVar(&closeOptions.AllowUnarchived, "allow-unarchived", false, "close while Change context remains unarchived")
 	changeList := leaf("list", "List registered Changes for the current project", cobra.NoArgs, bind(func(r commandEnv, _ []string) error {
 		return r.changeList()
 	}))
@@ -271,6 +278,7 @@ func newRootCommand(env commandEnv) *cobra.Command {
 	path.ValidArgsFunction = completeBranches(runEnv)
 	open.ValidArgsFunction = path.ValidArgsFunction
 	root.InitDefaultCompletionCmd()
+	registerContextCompletions(root, runEnv)
 	for _, cmd := range root.Commands() {
 		if cmd.Name() == "completion" {
 			cmd.RunE = requireSubcommand

@@ -1,6 +1,6 @@
 # AIW
 
-AIW 是一个 Go CLI，用于把多个业务仓库的 Git worktree 组装到 **Agent Repo 的现有 worktree** 中。Agent Repo 保存团队自行维护的跨仓上下文、规范和流程；Codex App、Paseo 或其他控制面负责创建 Agent Repo worktree 和运行 Agent。AIW 只负责业务仓登记、选择、物化、状态和释放。
+AIW 是一个 Go CLI，用于把多个业务仓库的 Git worktree 组装到 **Agent Repo 的现有 worktree** 中。Agent Repo 保存团队自行维护的跨仓上下文、规范和流程；Codex App、Paseo 或其他控制面负责创建 Agent Repo worktree 和运行 Agent。AIW 负责业务仓登记、选择、物化、状态和释放，也可在 Change worktree 中管理团队显式开启的上下文。
 
 ## 工作模型
 
@@ -123,6 +123,50 @@ repos:
 
 根仓的 SDD 或知识初始化由团队自己的提示词、Agent 和工具完成：它可以整理跨仓职责、候选仓库和需求上下文，再在本次 Change 的方案中确定要物化的仓库。`aiw.yaml` 仍只列可物化仓库；AIW 不要求 OpenSpec，也不替团队生成业务知识。
 
+## Change Context（可选）
+
+Change Context 在同一 Change worktree 内为不同会话和 Harness 保留需求、决策、资产、阻塞与分仓演进记录。新建 Agent Repo 可用 `aiw init <path> --with-context`。已有项目运行 `aiw context enable` 更新 `aiw.yaml` 和 AIW 托管的 `AGENTS.md`，并安装 `aiw-context`。使用自管 skill 时可加 `--skip-skills`。也可手动设置 `context.enabled: true` 后运行 `aiw agents sync`，再安排 skill 安装。
+
+```yaml
+context:
+  enabled: true
+  indexMaxTokens: 1000
+  indexMaxBytes: 4800
+  repoSummaryMaxRunes: 80
+  docsDirs: [docs]
+  archiveDir: .aiw/archive
+  closeGate: true
+```
+
+这些是开启时的默认值，预算使用非负整数，路径相对 Agent Repo 根目录。仓库路径不得越界，归档目录不能落入活跃上下文或 Git 元数据目录。未设置 `enabled` 时使用原有多仓工作流。
+
+```bash
+aiw context init --title "Account flow" --goal "Align web and API"
+aiw context brief --live
+aiw context record requirement --id REQ-001 --title "Confirm the API contract"
+aiw context record decision --title "Use the shared callback" --decision "Web calls the API callback" \
+  --scope web,api --rationale "Verified against the interface spec" --source-url https://example.org/spec
+aiw context record repo --name web --summary "Integration ready" --append-note "Contract suite passed"
+aiw context record topic --slug schema --title "Interface schema" --body-file ./schema-notes.md
+aiw context recall --repo web --decisions active --open-items --requirements
+aiw context recall --query callback --include-docs=false
+aiw context check
+```
+
+会话先读 `aiw context brief` 或 `.aiw/context/index.md`，再通过 `recall` 读取单仓、专题或其他所需片段。`--live` 回读选中业务 worktree 的实际 Git 分支、HEAD 和 dirty 状态。`recall --query` 默认同时搜索配置的 Markdown 文档，返回命中位置和摘要。用 `--kind doc,mr`、`--decisions active|superseded|all`、`--open-items[=active|all]` 或 `--history --limit 10` 精确召回。所有 Context 子命令支持 `--json`。
+
+结构化记录按 ID 更新，资产还按 URL 去重。决策默认 `change_only`，可用 `--supersedes DEC-001` 建立双向替代关系。用 `--actor` 和 `--harness` 记录来源。`check` 离线核算 `o200k_base` Token 与字节预算、单仓摘要、视图漂移和敏感内容，选仓缺记录时给出告警。Python 过渡版 schema v1 可原地接续。启用后运行 `aiw context init` 补齐目录和重建视图，使用 `check` 定位旧摘要等超限数据，原有明细可留在仓库切片里。
+
+```bash
+aiw context promote-candidates
+aiw context archive --id 2026-11-account-flow --outcome "Web and API validated" --promoted "docs/callback.md"
+aiw context recall --archives
+aiw context recall --archive 2026-11-account-flow --file topics/schema.md
+aiw context recall --query callback --include-archive
+```
+
+反哺筛选只输出生效且有依据的长期决策，或同时提供依据、可复查来源的跨仓决策。将可复用的跨仓拓扑变更以决策记录。评审确认后由团队更新 `docsDirs`。归档生成一个确定性 ZIP，冻结交付结果、决策、反哺记录和原始文件。ZIP 通过可读性验证后才清空活跃区，同名 ZIP 拒绝覆盖。`--force` 只允许跳过非安全检查失败。显式读取归档成员支持 UTF-8 文本和 8 MiB 单成员读取上限。归档保存在当前 Change worktree，由团队在控制面删除工作树之前保留。
+
 ## VS Code 多仓工作区
 
 `init`、`change materialize` 和 `change repair` 的物化协调流程默认在当前 Agent Repo 根目录生成或更新 `aiw.code-workspace`，方便同时阅览根仓和业务仓。文件包含根仓 `.`，以及当前 `aiw.yaml` 中全部业务仓的 `repos/<name>` 相对路径，按仓库名排序。它不按 `.aiw/change.yaml` 筛选；未物化的业务仓仍有目录项，实际代码需要先物化。
@@ -199,7 +243,7 @@ aiw doctor --json
 aiw change close
 ```
 
-上层控制面的 cleanup script 调用 `aiw change close`，成功后才删除根 worktree。`close` 逐一读取 Agent Repo 和业务仓远端同名分支 SHA。远端不存在、不可达或与本地 HEAD 不一致时，会展示原因并要求再次确认。将被删除的业务 worktree 若含未提交、未跟踪或忽略文件，会单独列出并再次确认。交互终端查看风险汇总并输入分支名确认。无交互环境按风险分别提供 `--allow-unpushed` 和 `--discard-changes`。AIW 逐仓执行 cleanup 后重新检查远端分支和待丢弃内容，才释放业务 worktree；cleanup 失败时保留 worktree，可运行 `aiw change cleanup <name>` 续跑。关闭保留所有分支及根 worktree；若关闭失败，控制面不得删除根 worktree。已从 `aiw.yaml` 删除的仓库仍可显式 cleanup 或随 Change 关闭。若通过重新物化缩减范围，先从 `.aiw/change.yaml` 移除该仓。释放优先使用状态中登记的 Store；脚本优先读当前配置，已删仓回退到记录的 cleanup。对缺少记录的旧状态，依次从 HEAD、`origin/<base>` 和本地基线恢复历史定义。
+上层控制面的 cleanup script 调用 `aiw change close`，成功后才删除根 worktree。`close` 逐一读取 Agent Repo 和业务仓远端同名分支 SHA。远端不存在、不可达或与本地 HEAD 不一致时，会展示原因并要求再次确认。将被删除的业务 worktree 若含未提交、未跟踪或忽略文件，会单独列出并再次确认。交互终端查看风险汇总并输入分支名确认。无交互环境按风险分别提供 `--allow-unpushed` 和 `--discard-changes`。AIW 逐仓执行 cleanup 后重新检查远端分支和待丢弃内容，才释放业务 worktree；cleanup 失败时保留 worktree，可运行 `aiw change cleanup <name>` 续跑。关闭保留所有分支及根 worktree；若关闭失败，控制面不得删除根 worktree。 启用 Context 且 `closeGate` 开启时，活跃的 `.aiw/context/state.json` 同样阻止关闭，需要先归档、在终端确认，或显式使用 `--allow-unarchived`。已从 `aiw.yaml` 删除的仓库仍可显式 cleanup 或随 Change 关闭。若通过重新物化缩减范围，先从 `.aiw/change.yaml` 移除该仓。释放优先使用状态中登记的 Store；脚本优先读当前配置，已删仓回退到记录的 cleanup。对缺少记录的旧状态，依次从 HEAD、`origin/<base>` 和本地基线恢复历史定义。
 
 ## 开发验证
 

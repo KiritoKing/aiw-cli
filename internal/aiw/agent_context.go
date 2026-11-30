@@ -49,7 +49,24 @@ func syncAgentInstructions(root string) error {
 			return err
 		}
 	}
-	updated, err := updateAgentBlock(original)
+	rules := agentRules
+	configPath := filepath.Join(root, "aiw.yaml")
+	if _, statErr := os.Lstat(configPath); statErr == nil {
+		config, readErr := os.ReadFile(configPath)
+		if readErr != nil {
+			return readErr
+		}
+		var project ProjectConfig
+		if decodeErr := decodeYAML(config, &project); decodeErr != nil {
+			return fmt.Errorf("aiw.yaml: %w", decodeErr)
+		}
+		if project.Context.Enabled {
+			rules += "\n\n" + agentContextRules
+		}
+	} else if !os.IsNotExist(statErr) {
+		return statErr
+	}
+	updated, err := updateAgentBlockWithRules(original, rules)
 	if err != nil {
 		return fmt.Errorf("AGENTS.md: %w", err)
 	}
@@ -60,6 +77,18 @@ func syncAgentInstructions(root string) error {
 }
 
 func updateAgentBlock(original []byte) ([]byte, error) {
+	return updateAgentBlockWithRules(original, agentRules)
+}
+
+const agentContextRules = `## Change Context (opt-in)
+
+- Run aiw context brief or read .aiw/context/index.md at session start when it exists, then recall only the needed repository, topic, decision, requirement, or asset slice. Do not dump the full context directory.
+- Silently record meaningful milestones for requirements, external assets, decisions, blockers, and repository implementation or verification in .aiw/context/ with aiw context record.
+- Use aiw context record topic for free-form topic slices under .aiw/context/topics/ and register them for later recall.
+- Keep long-term promotion default-deny. Run aiw context promote-candidates, review its strict candidates, and write durable knowledge to the configured docsDirs only when the evidence qualifies.
+- Before closing a Change, run aiw context check and archive it with aiw context archive. Archives are immutable zip files and can be searched without extraction.`
+
+func updateAgentBlockWithRules(original []byte, rules string) ([]byte, error) {
 	start := []byte(agentStart)
 	end := []byte(agentEnd)
 	startCount, endCount := bytes.Count(original, start), bytes.Count(original, end)
@@ -70,7 +99,7 @@ func updateAgentBlock(original []byte) ([]byte, error) {
 	if bytes.Contains(original, []byte("\r\n")) {
 		eol = "\r\n"
 	}
-	inner := eol + strings.ReplaceAll(agentRules, "\n", eol) + eol
+	inner := eol + strings.ReplaceAll(rules, "\n", eol) + eol
 	if startCount == 0 {
 		updated := append([]byte(nil), original...)
 		if len(updated) > 0 {

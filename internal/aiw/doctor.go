@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strings"
 )
 
 type DoctorCheck struct {
@@ -124,6 +125,7 @@ func (r commandEnv) checkAgentRepo(report *DoctorReport, root, home string) {
 		return
 	}
 	if err == nil {
+		r.checkContext(report, root, cfg)
 		r.checkStores(report, cfg, home)
 	}
 	project, err := r.gitCommonDir(root)
@@ -132,6 +134,70 @@ func (r commandEnv) checkAgentRepo(report *DoctorReport, root, home string) {
 	}
 	if err != nil {
 		report.check("orphan-changes", "", err)
+	}
+}
+
+func (r commandEnv) checkContext(report *DoctorReport, root string, cfg ProjectConfig) {
+	if !cfg.Context.Enabled {
+		report.add("context", "info", "disabled; opt-in via context.enabled: true")
+		return
+	}
+	effective := cfg.Context.withDefaults()
+	var invalidPaths []string
+	if _, err := contextSafePath(root, effective.ArchiveDir); err != nil {
+		invalidPaths = append(invalidPaths, "archiveDir")
+	}
+	for _, dir := range effective.DocsDirs {
+		if _, err := contextSafePath(root, dir); err != nil {
+			invalidPaths = append(invalidPaths, "docsDirs")
+			break
+		}
+	}
+	if len(invalidPaths) > 0 {
+		report.add("context-paths", "fail", "configured context paths contain symlinks or cannot be resolved: "+strings.Join(invalidPaths, ", "))
+	} else {
+		report.add("context-paths", "pass", "archiveDir and docsDirs resolve inside the Agent Repo")
+	}
+	agentsPath := filepath.Join(root, "AGENTS.md")
+	agents, err := os.ReadFile(agentsPath)
+	if err != nil || !bytes.Contains(agents, []byte("## Change Context (opt-in)")) {
+		report.add("context-rules", "fail", "AGENTS.md is missing Change Context rules; run aiw agents sync")
+	} else {
+		report.add("context-rules", "pass", "AGENTS.md contains Change Context rules")
+	}
+	skillPath := filepath.Join(root, ".agents", "skills", "aiw-context", "SKILL.md")
+	if info, statErr := os.Lstat(skillPath); statErr != nil || !info.Mode().IsRegular() {
+		report.add("context-skill", "fail", "aiw-context skill is missing; run aiw context enable")
+	} else {
+		report.add("context-skill", "pass", skillPath)
+	}
+	contextDir, err := contextSafePath(root, filepath.Join(".aiw", "context"))
+	if err != nil {
+		report.add("context-store", "fail", err.Error())
+		return
+	}
+	info, err := os.Lstat(contextDir)
+	if os.IsNotExist(err) {
+		report.add("context-store", "info", "not initialized")
+		return
+	}
+	if err != nil {
+		report.add("context-store", "fail", err.Error())
+		return
+	}
+	if !info.IsDir() {
+		report.add("context-store", "fail", ".aiw/context is not a directory")
+		return
+	}
+	check := checkChangeContext(r, root, cfg)
+	detail := fmt.Sprintf("%d bytes, %d o200k_base tokens", check.Metrics.IndexBytes, check.Metrics.IndexTokens)
+	if len(check.Warnings) > 0 {
+		detail += "; warnings: " + strings.Join(check.Warnings, "; ")
+	}
+	if len(check.Errors) > 0 {
+		report.add("context-store", "fail", strings.Join(check.Errors, "; "))
+	} else {
+		report.add("context-store", "pass", detail)
 	}
 }
 

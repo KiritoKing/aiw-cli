@@ -2,6 +2,8 @@ package aiw
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"sort"
 	"strings"
 
@@ -10,8 +12,9 @@ import (
 )
 
 type CloseOptions struct {
-	AllowUnpushed bool
-	Discard       bool
+	AllowUnpushed   bool
+	Discard         bool
+	AllowUnarchived bool
 }
 
 type closeCheck struct {
@@ -30,9 +33,12 @@ func (c ChangeContext) close(options CloseOptions) error {
 	if s.Project == "" || s.Phase == "new" {
 		return fmt.Errorf("this Change has not been materialized")
 	}
+	contextApproved := options.AllowUnarchived
 	if s.Phase == "closed" {
-		fmt.Fprintln(c.Out, "already closed; the control plane still owns the Agent Repo worktree")
-		return nil
+		return c.withContextCloseGate(&contextApproved, func() error {
+			fmt.Fprintln(c.Out, "already closed; the control plane still owns the Agent Repo worktree")
+			return nil
+		})
 	}
 	checks := []closeCheck{{Name: "agent-repo", Path: c.Root}}
 	names := make([]string, 0, len(s.Repos))
@@ -79,6 +85,15 @@ func (c ChangeContext) close(options CloseOptions) error {
 	}
 	needsUnpushed, needsDiscard := false, false
 	var risks []string
+	if c.Config.ContextCloseGateEnabled() {
+		present, err := c.contextStatePresent()
+		if err != nil {
+			return err
+		}
+		if present {
+			risks = append(risks, unarchivedContextRisk)
+		}
+	}
 	for _, check := range checks {
 		if check.Unpushed != "" {
 			needsUnpushed = true
@@ -104,7 +119,7 @@ func (c ChangeContext) close(options CloseOptions) error {
 		return err
 	}
 	s.Phase = "closing"
-	if err := saveState(c.Home, s); err != nil {
+	if err := c.withContextCloseGate(&contextApproved, func() error { return saveState(c.Home, s) }); err != nil {
 		return err
 	}
 	for _, check := range checks[1:] {
@@ -148,11 +163,51 @@ func (c ChangeContext) close(options CloseOptions) error {
 		fmt.Fprintf(c.Out, "released %s\n", check.Name)
 	}
 	s.Phase = "closed"
-	if err := saveState(c.Home, s); err != nil {
+	if err := c.withContextCloseGate(&contextApproved, func() error { return saveState(c.Home, s) }); err != nil {
 		return err
 	}
 	fmt.Fprintf(c.Out, "closed %s; Agent Repo worktree remains at %s for its control plane\n", c.Branch, c.Root)
 	return nil
+}
+
+const unarchivedContextRisk = "[unarchived context] .aiw/context/state.json exists"
+
+func (c ChangeContext) withContextCloseGate(approved *bool, action func() error) error {
+	if !c.Config.ContextCloseGateEnabled() {
+		return action()
+	}
+	return newContextStore(c.commandEnv, c.Root, c.Config).withLock(func() error {
+		present, err := c.contextStatePresent()
+		if err != nil {
+			return err
+		}
+		if present && !*approved {
+			c.showCloseRisks(unarchivedContextRisk)
+			if err := c.confirmRisk(c.Branch, "Change context has not been archived. Close anyway?", "--allow-unarchived"); err != nil {
+				return err
+			}
+			*approved = true
+		}
+		return action()
+	})
+}
+
+func (c ChangeContext) contextStatePresent() (bool, error) {
+	path, err := contextSafePath(c.Root, filepath.Join(".aiw", "context", "state.json"))
+	if err != nil {
+		return false, fmt.Errorf("cannot safely inspect Change context: %w", err)
+	}
+	info, err := os.Lstat(path)
+	if os.IsNotExist(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !info.Mode().IsRegular() {
+		return false, fmt.Errorf("refusing to inspect non-regular Change context state: %s", path)
+	}
+	return true, nil
 }
 
 func (c ChangeContext) showCloseRisks(risks ...string) {

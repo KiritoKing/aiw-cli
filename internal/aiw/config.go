@@ -37,6 +37,56 @@ type ProjectConfig struct {
 	Base    string                `yaml:"base"`
 	Repos   map[string]RepoConfig `yaml:"repos"`
 	VSCode  VSCodeConfig          `yaml:"vscode,omitempty"`
+	Context ContextConfig         `yaml:"context,omitempty"`
+}
+
+// ContextConfig controls the optional progressive Change context store.
+type ContextConfig struct {
+	Enabled             bool     `yaml:"enabled,omitempty" json:"enabled,omitempty"`
+	IndexMaxTokens      int      `yaml:"indexMaxTokens,omitempty" json:"indexMaxTokens,omitempty"`
+	IndexMaxBytes       int      `yaml:"indexMaxBytes,omitempty" json:"indexMaxBytes,omitempty"`
+	RepoSummaryMaxRunes int      `yaml:"repoSummaryMaxRunes,omitempty" json:"repoSummaryMaxRunes,omitempty"`
+	DocsDirs            []string `yaml:"docsDirs,omitempty" json:"docsDirs,omitempty"`
+	ArchiveDir          string   `yaml:"archiveDir,omitempty" json:"archiveDir,omitempty"`
+	CloseGate           *bool    `yaml:"closeGate,omitempty" json:"closeGate,omitempty"`
+	tokensSet           bool
+	bytesSet            bool
+	summaryRunesSet     bool
+	docsDirsSet         bool
+	archiveDirSet       bool
+}
+
+func (c ContextConfig) withDefaults() ContextConfig {
+	if c.IndexMaxTokens == 0 && !c.tokensSet {
+		c.IndexMaxTokens = 1000
+	}
+	if c.IndexMaxBytes == 0 && !c.bytesSet {
+		c.IndexMaxBytes = 4800
+	}
+	if c.RepoSummaryMaxRunes == 0 && !c.summaryRunesSet {
+		c.RepoSummaryMaxRunes = 80
+	}
+	if len(c.DocsDirs) == 0 && !c.docsDirsSet {
+		c.DocsDirs = []string{"docs"}
+	}
+	if c.ArchiveDir == "" && !c.archiveDirSet {
+		c.ArchiveDir = filepath.Join(".aiw", "archive")
+	}
+	return c
+}
+
+func (c ContextConfig) IsZero() bool {
+	return !c.Enabled && c.IndexMaxTokens == 0 && c.IndexMaxBytes == 0 && c.RepoSummaryMaxRunes == 0 && len(c.DocsDirs) == 0 && c.ArchiveDir == "" && c.CloseGate == nil
+}
+
+func (c ProjectConfig) ContextCloseGateEnabled() bool {
+	if !c.Context.Enabled {
+		return false
+	}
+	if c.Context.CloseGate == nil {
+		return true
+	}
+	return *c.Context.CloseGate
 }
 
 type VSCodeConfig struct {
@@ -139,6 +189,10 @@ func (r commandEnv) parseProject(data []byte) (ProjectConfig, error) {
 	if err := r.assertBranchName(cfg.Base); err != nil {
 		return cfg, err
 	}
+	applyContextFieldPresence(data, &cfg.Context)
+	if err := validateContextConfig(cfg.Context.withDefaults()); err != nil {
+		return cfg, fmt.Errorf("aiw.yaml context: %w", err)
+	}
 	for name, repo := range cfg.Repos {
 		if !safeKey.MatchString(name) || repo.Remote == "" || repo.Base == "" {
 			return cfg, fmt.Errorf("invalid repo %q in aiw.yaml", name)
@@ -168,6 +222,68 @@ func (r commandEnv) parseProject(data []byte) (ProjectConfig, error) {
 		}
 	}
 	return cfg, nil
+}
+
+func applyContextFieldPresence(data []byte, config *ContextConfig) {
+	var document yaml.Node
+	if err := yaml.Unmarshal(data, &document); err != nil || len(document.Content) == 0 {
+		return
+	}
+	var contextNode *yaml.Node
+	root := document.Content[0]
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		if root.Content[i].Value == "context" {
+			contextNode = root.Content[i+1]
+			break
+		}
+	}
+	if contextNode == nil || contextNode.Kind != yaml.MappingNode {
+		return
+	}
+	for i := 0; i+1 < len(contextNode.Content); i += 2 {
+		switch contextNode.Content[i].Value {
+		case "indexMaxTokens":
+			config.tokensSet = true
+		case "indexMaxBytes":
+			config.bytesSet = true
+		case "repoSummaryMaxRunes":
+			config.summaryRunesSet = true
+		case "docsDirs":
+			config.docsDirsSet = true
+		case "archiveDir":
+			config.archiveDirSet = true
+		}
+	}
+}
+
+func validateContextConfig(cfg ContextConfig) error {
+	if cfg.IndexMaxTokens < 0 || cfg.IndexMaxBytes < 0 || cfg.RepoSummaryMaxRunes < 0 {
+		return fmt.Errorf("budgets must be non-negative")
+	}
+	archiveDir, err := cleanContextRelativePath(cfg.ArchiveDir)
+	if err != nil {
+		return fmt.Errorf("archiveDir: %w", err)
+	}
+	archiveSlash := filepath.ToSlash(archiveDir)
+	if archiveSlash == ".git" || strings.HasPrefix(archiveSlash, ".git/") {
+		return fmt.Errorf("archiveDir must not be inside .git")
+	}
+	if archiveSlash == ".aiw/context" || strings.HasPrefix(archiveSlash, ".aiw/context/") {
+		return fmt.Errorf("archiveDir must not be inside the active context store")
+	}
+	for _, dir := range cfg.DocsDirs {
+		if _, err := cleanContextRelativePath(dir); err != nil {
+			return fmt.Errorf("docsDirs entry %q: %w", dir, err)
+		}
+	}
+	return nil
+}
+
+func cleanContextRelativePath(path string) (string, error) {
+	if !contextRelativePath(path) {
+		return "", fmt.Errorf("must be a clean relative path inside the Agent Repo")
+	}
+	return filepath.Clean(path), nil
 }
 
 func decodeYAML(data []byte, target any) error {

@@ -1,31 +1,19 @@
 # AIW Handoff
 
-2026-11-21 · 分板块 AGENTS.md 规则同步
+2026-11-30 · v0.3.0 Opt-In Change Context
 
 ## 实现
 
-- 新增 `aiw rules generate` 和 `aiw rules check [--fix]`。支持规则源、profile、节筛选、输出路径、插入位置、离线 Token 预算和 JSON，并可从 Cobra 动态补全。事前设计见 [分板块规则同步](docs/2026-11-21-rules-sync.md)。
-- 使用严格 YAML 和 UTF-8 检查，复用现有托管槽位并保留外围字节。写入保留有效输出软链和目标权限，同目录并发写由目录锁协调，替换前重新检查原文和文件身份。
-- `go.mod` 保持 `go 1.22`。`github.com/tiktoken-go/tokenizer v0.4.0` 内置两种词表。
+- 新增 `aiw context` 的启用、初始化、渐进召回、结构化记录、重建、体检、反哺候选及 ZIP 归档。配置默认关闭，可通过 `init --with-context` 或 `context enable` 开启。设计见 [Opt-In Change Context](docs/2026-11-30-change-context.md)。
+- 存储沿用 Python 过渡版 schema v1。缺失的决策耐久度按 `change_only` 处理，已有仓库切片与时间线可继续使用。L0 使用精确 `o200k_base` 检查 Token 预算，按配置收敛明细。切换后由 Go 命令统一写入，旧脚本未接入本机 Context 锁。
+- Context 锁协调 CLI 并发写入。凭据检查覆盖输入和活跃目录，`archive --force` 也必须通过安全检查。ZIP 以固定成员元数据生成，校验成功后清理活跃区。未归档状态进入 `change close` 门禁，`doctor` 统一报告规则、Skill、路径和存储健康。
 
 ## 验证
 
-- `go test -race -timeout 5m ./...` 通过，`internal/aiw` 用时 70.461 秒。`go vet ./...` 和 `git diff --check` 通过。
-- `scripts/build-release.sh` 成功交叉构建 macOS 和 Linux 的 arm64、amd64 产物。macOS arm64 产物通过真实子进程退出码 0、1、2 和 stdout/stderr 校验，生成的补全脚本通过 `zsh -n` 和 `bash -n`。另用 Go 1.22.12 外部链接构建 macOS arm64 并执行 `rules --help`。
-- 在真实规则仓对三份快照执行只读检查。下表每行的完整 JSON 与 Node 基准一致，配置、模块和快照的 SHA-256 校验通过。
-
-| Profile | Tokenizer | Tokens | 对账预算 | Status | Drift | 原预算退出码 |
-| --- | --- | ---: | ---: | --- | --- | ---: |
-| default | o200k_base | 995 | 2100 | ok | false | 0 |
-| default | cl100k_base | 1320 | 2100 | ok | false | 0 |
-| codex | o200k_base | 2096 | 2100 | ok | false | 0 |
-| codex | cl100k_base | 2805 | 3000 | ok | false | 2 |
-| agy | o200k_base | 2100 | 2100 | ok | false | 0 |
-| agy | cl100k_base | 2729 | 3000 | ok | false | 2 |
-
-`codex` 和 `agy` 用 `cl100k_base` 均超过仓库预算 2100，Go 与 Node 均退出 2。仅对这两组只读检查传入 `--max-tokens 3000` 以比对完整 JSON。
+- `go test -race -timeout 5m ./...`、`go vet ./...` 和 `git diff --check` 通过。
+- `AIW_VERSION=v0.3.0 scripts/build-release.sh` 构建 macOS 与 Linux 的 arm64、amd64 产物。macOS arm64 真实二进制验证版本、命令帮助、自带 Skill、初始化、记录、体检、召回、候选筛选、ZIP 和清理，其他三个产物核对文件架构。
+- 用同一 macOS arm64 二进制在实际 Python v1 数据的独立副本上重建视图、读取生效决策和原有时间线，再追加新记录并回读。数据中有三条存量仓摘要超过默认 80 字符，原文保留，`check` 按新上限准确报出。
 
 ## 交接
 
-- 本机 `/Users/bytedance/.local/bin/aiw`（`dev`）与 `/Users/bytedance/.oh-my-zsh/custom/completions/_aiw` 已更新为当前包含 `aiw rules` 的构建产物；`~/.config-repo` 的 `package.json`、`README.md` 与 `~/.agents/skills/global-agents-maintenance/SKILL.md` 已切换为 `aiw rules` 入口并保持原快照零漂移。
-- 按本次授权范围，源码留在工作区未提交、未推送，未打新 Git tag 发布远端 Release，SSH 开发机 `cjadk-go-dev` 仍保持 `v0.2.0`。本轮执行了本机 macOS arm64 产物，其余三个目标平台仅完成交叉构建。
+- 本次交付停在 AIW 本地工作区。远端 Release、真实社区 Skill 分发和现有 Agent Repo 升级由后续发布流程验证。

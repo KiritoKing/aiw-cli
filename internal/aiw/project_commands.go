@@ -7,7 +7,8 @@ import (
 	"strings"
 )
 
-func (r commandEnv) initProject(target string, skipSkills bool) error {
+func (r commandEnv) initProject(target string, skipSkills bool, withContext ...bool) error {
+	contextEnabled := len(withContext) > 0 && withContext[0]
 	path := r.resolvePath(target)
 	if err := os.MkdirAll(path, 0755); err != nil {
 		return err
@@ -43,15 +44,16 @@ func (r commandEnv) initProject(target string, skipSkills bool) error {
 	if err := checkToolchainPaths(path); err != nil {
 		return err
 	}
-	if err := syncAgentInstructions(path); err != nil {
-		return err
-	}
 	b, err := r.branch(path)
 	if err != nil {
 		return err
 	}
 	cfg := ProjectConfig{Version: 1, Name: filepath.Base(path), Base: b, Repos: map[string]RepoConfig{}}
+	cfg.Context.Enabled = contextEnabled
 	if err := saveProject(path, cfg); err != nil {
+		return err
+	}
+	if err := syncAgentInstructions(path); err != nil {
 		return err
 	}
 	ignore := filepath.Join(path, ".gitignore")
@@ -76,7 +78,7 @@ func (r commandEnv) initProject(target string, skipSkills bool) error {
 		return err
 	}
 	if !skipSkills {
-		if err := r.installSkills(path); err != nil {
+		if err := r.installProjectSkills(path, contextEnabled); err != nil {
 			return fmt.Errorf("Agent Repo initialized at %s, but skill installation failed: %w; install skills separately or use your own installer", path, err)
 		}
 	}

@@ -1,7 +1,11 @@
 package aiw
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -12,6 +16,198 @@ func completeDirectory(_ *cobra.Command, args []string, _ string) ([]string, cob
 		return nil, cobra.ShellCompDirectiveNoFileComp
 	}
 	return nil, cobra.ShellCompDirectiveFilterDirs
+}
+
+func registerContextCompletions(root *cobra.Command, runEnv func(*cobra.Command) (commandEnv, error)) {
+	var contextCommand *cobra.Command
+	for _, command := range root.Commands() {
+		if command.Name() == "context" {
+			contextCommand = command
+			break
+		}
+	}
+	if contextCommand == nil {
+		return
+	}
+	var registerCommand func(*cobra.Command)
+	registerCommand = func(command *cobra.Command) {
+		register := func(name string, complete cobra.CompletionFunc) {
+			if command.Flags().Lookup(name) != nil {
+				_ = command.RegisterFlagCompletionFunc(name, complete)
+			}
+		}
+		register("repo", completeContextRepos(runEnv))
+		register("name", completeContextRepos(runEnv))
+		register("topic", completeContextTopics(runEnv))
+		register("slug", completeContextTopics(runEnv))
+		register("kind", completeContextKinds())
+		register("archive", completeContextArchives(runEnv))
+		for _, child := range command.Commands() {
+			registerCommand(child)
+		}
+	}
+	registerCommand(contextCommand)
+}
+
+func completeContextRepos(runEnv func(*cobra.Command) (commandEnv, error)) cobra.CompletionFunc {
+	return func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+		if len(args) != 0 {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		r, err := runEnv(cmd)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		root, err := projectRoot(r.Cwd)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		cfg, err := r.loadProject(root)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		var matches []string
+		selected := map[string]bool{}
+		for _, name := range repoNames(cfg) {
+			selected[name] = true
+		}
+		if state, ok := readContextStateForCompletion(root); ok {
+			for name := range state.Repos {
+				selected[name] = true
+			}
+		}
+		for name := range selected {
+			if strings.HasPrefix(name, prefix) {
+				matches = append(matches, name)
+			}
+		}
+		slices.Sort(matches)
+		return matches, cobra.ShellCompDirectiveNoFileComp
+	}
+}
+
+func completeContextTopics(runEnv func(*cobra.Command) (commandEnv, error)) cobra.CompletionFunc {
+	return func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+		if len(args) != 0 {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		r, err := runEnv(cmd)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		root, err := projectRoot(r.Cwd)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		topicsDir, err := contextSafePath(root, filepath.Join(".aiw", "context", "topics"))
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		var matches []string
+		if state, ok := readContextStateForCompletion(root); ok {
+			for slug := range state.Topics {
+				path := filepath.Join(topicsDir, slug+".md")
+				info, statErr := os.Lstat(path)
+				if statErr == nil && info.Mode().IsRegular() && strings.HasPrefix(slug, prefix) {
+					matches = append(matches, slug)
+				}
+			}
+		}
+		slices.Sort(matches)
+		return matches, cobra.ShellCompDirectiveNoFileComp
+	}
+}
+
+func completeContextArchives(runEnv func(*cobra.Command) (commandEnv, error)) cobra.CompletionFunc {
+	return func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+		if len(args) != 0 {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		r, err := runEnv(cmd)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		root, err := projectRoot(r.Cwd)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		cfg, err := r.loadProject(root)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		archiveDir, err := contextSafePath(root, cfg.Context.withDefaults().ArchiveDir)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		entries, err := os.ReadDir(archiveDir)
+		if err != nil {
+			return nil, cobra.ShellCompDirectiveNoFileComp
+		}
+		var matches []string
+		for _, entry := range entries {
+			if !entry.Type().IsRegular() || filepath.Ext(entry.Name()) != ".zip" {
+				continue
+			}
+			name := strings.TrimSuffix(entry.Name(), ".zip")
+			if validContextArchiveID(name) && strings.HasPrefix(name, prefix) {
+				matches = append(matches, name)
+			}
+		}
+		slices.Sort(matches)
+		return matches, cobra.ShellCompDirectiveNoFileComp
+	}
+}
+
+func completeContextKinds() cobra.CompletionFunc {
+	return func(_ *cobra.Command, _ []string, prefix string) ([]string, cobra.ShellCompDirective) {
+		const directive = cobra.ShellCompDirectiveNoFileComp
+		leading := prefix[:strings.LastIndexByte(prefix, ',')+1]
+		partial := strings.TrimPrefix(prefix, leading)
+		selected := map[string]bool{}
+		for _, item := range strings.Split(strings.TrimSuffix(leading, ","), ",") {
+			if item != "" {
+				selected[item] = true
+			}
+		}
+		var matches []string
+		for _, kind := range contextAssetKinds {
+			if !selected[kind] && strings.HasPrefix(kind, partial) {
+				matches = append(matches, leading+kind)
+			}
+		}
+		return matches, directive
+	}
+}
+
+func readContextStateForCompletion(root string) (contextState, bool) {
+	path, err := contextSafePath(root, filepath.Join(".aiw", "context", "state.json"))
+	if err != nil {
+		return contextState{}, false
+	}
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() {
+		return contextState{}, false
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return contextState{}, false
+	}
+	var state contextState
+	if err := decodeContextJSON(raw, &state); err != nil {
+		return contextState{}, false
+	}
+	return state, true
+}
+
+var contextArchiveNamePattern = regexp.MustCompile(`^(\d{4})-(\d{2})-([A-Za-z0-9][A-Za-z0-9._-]*)$`)
+
+func validContextArchiveID(value string) bool {
+	match := contextArchiveNamePattern.FindStringSubmatch(value)
+	if match == nil {
+		return false
+	}
+	month, err := strconv.Atoi(match[2])
+	return err == nil && month >= 1 && month <= 12
 }
 
 func registerRulesCompletion(cmd *cobra.Command, runEnv func(*cobra.Command) (commandEnv, error)) {

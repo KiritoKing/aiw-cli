@@ -13,6 +13,11 @@
 - `init` 维护根仓 `AGENTS.md` 中由 AIW 标记的协作规则，生成 `.aiw/aiw-toolchain.env` 和 `.aiw/bootstrap-aiw.sh`，默认通过社区 `npx skills add` 安装 AIW skills；无 Node/npx 时仅用内置 Go 副本补齐缺失文件。版本锁必须由团队填写制品地址和 Release 校验和后提交；bootstrap 在校验完成前不下载。已有仓库使用 `agents sync` 更新标记区块；skill 后续升级由社区工具或用户工具负责。
 - `rules generate/check` 独立加载规则仓的 `rules/config.yaml` 和 profile 选中的模块。`rules_config.go` 在 YAML Node 层校验键和字段，`rules.go` 复用现有托管槽位并统计整份快照的 Token 数。`rules_output.go` 解析输出软链、保护源路径，并在写入前和原子替换前比对输出身份与原文。同目录写入使用目录锁协调并发 AIW 进程，临时文件在替换前同步到磁盘。
 - `internal/aiw/vscode_workspace.go` 按当前 worktree 的 `aiw.yaml` 生成根目录 `aiw.code-workspace`，包含根仓和全部配置子仓的相对路径；不按 Change 选择过滤，不读取原 checkout 路径。`init`、`materialize`/`repair` 的协调流程默认同步，`vscode.autoSync: false` 仅关闭自动入口；`workspace sync` 显式整份覆盖。输出通过本机 Git `info/exclude` 精确忽略，更新共用锁保护的 exclude 时保留原内容，不改变 `.gitignore`、业务 worktree 和 Change 状态格式。
+- Change Context 是 `aiw.yaml` 的 opt-in 能力。关闭时 `init` 仍安装原有两个 skill，AGENTS.md 托管块使用原有 Git 规则。`init --with-context` 和 `context enable` 分发嵌入的 `aiw-context` 并生成上下文协作规则。
+- `context_types.go` 和 `context_store.go` 使用兼容 Python 过渡版的 v1 JSON 字段，保留现有仓库切片和时间线。命令按真实 worktree 路径使用本机 Context 锁，暂存并同步同目录临时文件后按文件原子替换，初始化时最后发布 `state.json`。即使跨进程断在多个文件的替换间，结构化真值仍可用 `check` 检查并用 `rebuild` 修复派生视图。
+- `context_render.go` 确定性生成 L0 路由和决策 Markdown，预算紧张时减少 L0 明细。 `context_check.go` 用 `countRulesTokens(..., "o200k_base")` 核算实际 L0，并检查结构、引用、重复资产、漂移、摘要和整个活跃目录的疑似凭据。`brief` 读取已生成的路由卡，`recall` 从结构化与 Markdown 切片、配置的常青目录和 ZIP 按需召回。
+- `context_archive.go` 按成员名排序，以固定时间戳和成员权限写 ZIP。归档采用同目录暂存与无覆盖发布，复读并校验成员后才移走活跃区。若已发布 ZIP 但本机文件系统阻止后续清理，命令会报告归档或留存目录供恢复。`promote-candidates` 只提供证据筛选结果，常青文档由团队维护。
+- `doctor` 报告 opt-in 及已启用工作树的路径、托管规则、skill 和存储健康。`change close` 在业务释放前与写入关闭终态前检查未归档风险，单独由 `--allow-unarchived` 放行。上下文检查与释放状态转换使用 Context 锁，业务 cleanup 可以按需运行 Context 命令。
 - Cobra 命令树统一校验、帮助及 zsh、bash、fish、PowerShell 补全，运行环境按调用传递 cwd、I/O 和取消上下文。子进程禁用 Git 终端口令提示，`--verbose` 的脱敏命令日志写 stderr。现有本机锁文件用 gofrs/flock，竞争时提示并可取消。
 - CLI 通过 Cobra 实际选中的命令确定错误退出码。`rules check` 发现漂移时在 stdout 输出结果并返回 1，`rules` 下的参数或运行错误返回 2。补全从同一配置加载 profile 和模块选择。
 - Lipgloss 与 Huh 提供表格和交互。选择和关闭确认只在输入、输出和错误流都是真实终端且 CI、JSON、no-input 模式均关闭时启用。脚本直接使用本次命令 I/O。
