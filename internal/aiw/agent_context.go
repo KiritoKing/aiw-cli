@@ -85,6 +85,7 @@ const agentContextRules = `## Change Context (opt-in)
 - Run aiw context brief or read .aiw/context/index.md at session start when it exists, then recall only the needed repository, topic, decision, requirement, or asset slice. Do not dump the full context directory.
 - Silently record meaningful milestones for requirements, external assets, decisions, blockers, and repository implementation or verification in .aiw/context/ with aiw context record.
 - Use aiw context record topic for free-form topic slices under .aiw/context/topics/ and register them for later recall.
+- For an active Change handoff, use aiw context handoff after recording progress and open items. Verify current state when resuming.
 - Keep long-term promotion default-deny. Run aiw context promote-candidates, review its strict candidates, and write durable knowledge to the configured docsDirs only when the evidence qualifies.
 - Before closing a Change, run aiw context check and archive it with aiw context archive. Archives are immutable zip files and can be searched without extraction.`
 

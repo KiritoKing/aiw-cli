@@ -16,6 +16,7 @@
 - Change Context 是 `aiw.yaml` 的 opt-in 能力。关闭时 `init` 仍安装原有两个 skill，AGENTS.md 托管块使用原有 Git 规则。`init --with-context` 和 `context enable` 分发嵌入的 `aiw-context` 并生成上下文协作规则。
 - `context_types.go` 和 `context_store.go` 使用兼容 Python 过渡版的 v1 JSON 字段，保留现有仓库切片和时间线。命令按真实 worktree 路径使用本机 Context 锁，暂存并同步同目录临时文件后按文件原子替换，初始化时最后发布 `state.json`。即使跨进程断在多个文件的替换间，结构化真值仍可用 `check` 检查并用 `rebuild` 修复派生视图。
 - `context_render.go` 确定性生成 L0 路由和决策 Markdown，预算紧张时减少 L0 明细。 `context_check.go` 用 `countRulesTokens(..., "o200k_base")` 核算实际 L0，并检查结构、引用、重复资产、漂移、摘要和整个活跃目录的疑似凭据。`brief` 读取已生成的路由卡，`recall` 从结构化与 Markdown 切片、配置的常青目录和 ZIP 按需召回。
+- `context_handoff.go` 在已有 Context 锁内校验并投影 v1 数据，用同一组字段生成 Markdown 和 JSON。可选的 `--live` 与 `change status` 共用 `statusRows`，只输出就绪和改动概况。导出不依赖派生视图，不写入第二份任务状态。设计见[交接摘要](2026-12-14-context-handoff.md)。
 - `context_archive.go` 按成员名排序，以固定时间戳和成员权限写 ZIP。归档采用同目录暂存与无覆盖发布，复读并校验成员后才移走活跃区。若已发布 ZIP 但本机文件系统阻止后续清理，命令会报告归档或留存目录供恢复。`promote-candidates` 只提供证据筛选结果，常青文档由团队维护。
 - `doctor` 报告 opt-in 及已启用工作树的路径、托管规则、skill 和存储健康。`change close` 在业务释放前与写入关闭终态前检查未归档风险，单独由 `--allow-unarchived` 放行。上下文检查与释放状态转换使用 Context 锁，业务 cleanup 可以按需运行 Context 命令。
 - Cobra 命令树统一校验、帮助及 zsh、bash、fish、PowerShell 补全，运行环境按调用传递 cwd、I/O 和取消上下文。子进程禁用 Git 终端口令提示，`--verbose` 的脱敏命令日志写 stderr。现有本机锁文件用 gofrs/flock，竞争时提示并可取消。

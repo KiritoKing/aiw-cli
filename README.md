@@ -167,6 +167,23 @@ aiw context recall --query callback --include-archive
 
 反哺筛选只输出生效且有依据的长期决策，或同时提供依据、可复查来源的跨仓决策。将可复用的跨仓拓扑变更以决策记录。评审确认后由团队更新 `docsDirs`。归档生成一个确定性 ZIP，冻结交付结果、决策、反哺记录和原始文件。ZIP 通过可读性验证后才清空活跃区，同名 ZIP 拒绝覆盖。`--force` 只允许跳过非安全检查失败。显式读取归档成员支持 UTF-8 文本和 8 MiB 单成员读取上限。归档保存在当前 Change worktree，由团队在控制面删除工作树之前保留。
 
+### 交接进行中的 Change
+
+在已初始化的 Change Context 中，用现有记录生成一份只读摘要。把验收条件写入需求详情，把需要接手的动作或待确认的问题记为开放事项。验证结果可用报告、流水线或 MR 资产记录。
+
+```bash
+aiw context record open-item --id TODO-001 --title "Check retry behavior" --detail "Verify a repeated submission creates one order"
+aiw context record asset --kind report --title "Contract tests" --summary "12 passed. Retry test pending."
+aiw context handoff --next "Run the retry test before review"
+aiw context handoff --live --json
+```
+
+默认向标准输出写 Markdown。摘要含目标、阶段、焦点、记录时间、需求及详情、各仓进度、生效决策、未解决事项和 `report`、`pipeline`、`mr` 资产摘要。`--json` 返回同一组信息，空集合为 `[]`。用 `--next` 添加仅在这次导出中出现的建议。导出不更新进度，不创建交接文件，也不发送内容。
+
+`--live` 要求当前分支与记录的 Change 一致，按 `aiw change status` 追加根仓是否已就绪、有无改动，以及状态中已挂入的业务仓总数、就绪数和有改动数。就绪只表示工作区准备情况。交接摘要不包含专用链接字段、工作树路径或时间线。自由文本仍可能含有敏感项目细节，分享前请核实受众和内容。
+
+接手后重新核对授权、分支与当前状态。用 `aiw context recall --requirements --open-items --decisions active` 和 `aiw context recall --kind report,pipeline,mr` 按 ID 复核来源。旧版客户端可将这些查询与 `aiw context brief --live` 配合使用。
+
 ## VS Code 多仓工作区
 
 `init`、`change materialize` 和 `change repair` 的物化协调流程默认在当前 Agent Repo 根目录生成或更新 `aiw.code-workspace`，方便同时阅览根仓和业务仓。文件包含根仓 `.`，以及当前 `aiw.yaml` 中全部业务仓的 `repos/<name>` 相对路径，按仓库名排序。它不按 `.aiw/change.yaml` 筛选；未物化的业务仓仍有目录项，实际代码需要先物化。
