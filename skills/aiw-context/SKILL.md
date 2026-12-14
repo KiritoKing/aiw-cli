@@ -1,6 +1,6 @@
 ---
 name: aiw-context
-description: Record and recall opt-in progressive Change context across sessions and harnesses.
+description: Record, recall and hand off an active AIW Change across sessions or harnesses. Export a read-only Markdown or JSON summary when Change Context is enabled.
 ---
 
 <!-- AIW-GO-WORKTREE-V1 -->
@@ -21,6 +21,13 @@ This skill applies when the current Agent Repo enables `context.enabled: true` i
 - Record decisions with sources and rationale. Use `--supersedes` when replacing an earlier decision.
 - Use `aiw context record topic` for substantial free-form analysis, then keep the L0 index concise.
 - Never record credentials, cookies, tokens, or other secrets. The CLI rejects common credential patterns.
+
+## Hand off an active Change
+
+- Record acceptance criteria in requirement details, repository progress in summaries, and verification results as report, pipeline or mr assets. Keep pending decisions and actions in open items. Give each action an owner where known.
+- Run `aiw context handoff` for Markdown or add `--json` for structured output. Use `--next "Check the retry case"` for an export-only suggestion. Add `--live` on the matching Change branch for readiness and dirty counts. Readiness describes setup, not acceptance.
+- Review the text for the intended audience. The command writes to stdout only. Sharing, dispatch and session ownership stay with the caller.
+- On receipt, verify the current branch, permissions and worktree status. Resolve IDs with `aiw context recall --requirements --open-items --decisions active` or `--kind report,pipeline,mr`. For older clients without `handoff`, combine `aiw context brief --live` with those queries.
 
 ## Long-term memory and close
 

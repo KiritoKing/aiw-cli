@@ -61,6 +61,19 @@ func newContextCommand(runEnv func(*cobra.Command) (commandEnv, error)) *cobra.C
 	brief.Flags().BoolVar(&live, "live", false, "include Git status for selected business worktrees")
 	group.AddCommand(brief)
 
+	var handoffLive bool
+	var next string
+	handoff := leaf("handoff", "Export a read-only Change handoff as Markdown or JSON", cobra.NoArgs,
+		bind(func(s contextStore, cmd *cobra.Command, _ []string) error {
+			if cmd.Flags().Changed("next") && strings.TrimSpace(next) == "" {
+				return errors.New("--next requires a non-empty action")
+			}
+			return s.handoff(next, handoffLive)
+		}))
+	handoff.Flags().StringVar(&next, "next", "", "suggest a next action for this export only")
+	handoff.Flags().BoolVar(&handoffLive, "live", false, "include readiness and dirty counts from change status")
+	group.AddCommand(handoff)
+
 	var o contextRecallOptions
 	recall := leaf("recall", "Read selected context, documentation and archived slices", cobra.MaximumNArgs(1),
 		bind(func(s contextStore, cmd *cobra.Command, args []string) error {

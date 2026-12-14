@@ -358,14 +358,14 @@ type StatusRow struct {
 	Cleanup string    `json:"cleanup,omitempty"`
 }
 
-func (c ChangeContext) status() error {
+func (c ChangeContext) statusRows() ([]StatusRow, error) {
 	s, err := c.state()
 	if err != nil {
-		return err
+		return nil, err
 	}
 	rootStatus, err := c.gitStatus(c.Root)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	ready := s.Phase == "ready"
 	if ready {
@@ -385,7 +385,7 @@ func (c ChangeContext) status() error {
 		}
 		gitState, err := c.gitStatus(p)
 		if err != nil {
-			return fmt.Errorf("repo %s: %w", name, err)
+			return nil, fmt.Errorf("repo %s: %w", name, err)
 		}
 		setup := s.Repos[name].Setup
 		if repo, declared := c.Config.Repos[name]; setup == "" && declared && repo.Setup == nil {
@@ -393,14 +393,22 @@ func (c ChangeContext) status() error {
 		}
 		rows = append(rows, StatusRow{Repo: name, Path: p, State: gitState, BaseSHA: s.Repos[name].Base, Drift: gitState.Branch != c.Branch, Active: true, Ready: setup == "success", Setup: setup, Cleanup: s.Repos[name].CleanupStatus})
 	}
+	return rows, nil
+}
+
+func (c ChangeContext) status() error {
+	rows, err := c.statusRows()
+	if err != nil {
+		return err
+	}
 	if c.jsonOutput {
 		return c.writeJSON(rows)
 	}
-	rootLabel := fileStatus(rootStatus)
+	rootLabel := fileStatus(rows[0].State)
 	if rows[0].Drift {
 		rootLabel += ", drift"
 	}
-	fmt.Fprintf(c.Out, "Change %s  Phase: %s  Ready: %t\n", c.Branch, s.Phase, ready)
+	fmt.Fprintf(c.Out, "Change %s  Phase: %s  Ready: %t\n", c.Branch, rows[0].Phase, rows[0].Ready)
 	fmt.Fprintf(c.Out, "Agent Repo  %s  %s\n", rootLabel, terminalLabel(c.Root))
 	cells := make([][]string, 0, len(rows)-1)
 	for _, row := range rows[1:] {

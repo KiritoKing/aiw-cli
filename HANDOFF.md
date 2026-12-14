@@ -1,19 +1,16 @@
 # AIW Handoff
 
-2026-11-30 · v0.3.0 Opt-In Change Context
+2026-12-14 · Change Context 交接摘要
 
-## 实现
+## 已实现
 
-- 新增 `aiw context` 的启用、初始化、渐进召回、结构化记录、重建、体检、反哺候选及 ZIP 归档。配置默认关闭，可通过 `init --with-context` 或 `context enable` 开启。设计见 [Opt-In Change Context](docs/2026-11-30-change-context.md)。
-- 存储沿用 Python 过渡版 schema v1。缺失的决策耐久度按 `change_only` 处理，已有仓库切片与时间线可继续使用。L0 使用精确 `o200k_base` 检查 Token 预算，按配置收敛明细。切换后由 Go 命令统一写入，旧脚本未接入本机 Context 锁。
-- Context 锁协调 CLI 并发写入。凭据检查覆盖输入和活跃目录，`archive --force` 也必须通过安全检查。ZIP 以固定成员元数据生成，校验成功后清理活跃区。未归档状态进入 `change close` 门禁，`doctor` 统一报告规则、Skill、路径和存储健康。
+`aiw context handoff` 在 Context 锁内读取并校验活跃的 v1 记录，从同一份数据生成 Markdown 或 JSON。默认给出需求、仓库进度、开放事项、生效决策和验证依据。`--next` 只补充当前导出，`--live` 复用 `change status` 的就绪与改动统计。技能和启用 Context 时的托管规则已同步。设计见[交接摘要](docs/2026-12-14-context-handoff.md)。
 
-## 验证
+## 已验证
 
-- `go test -race -timeout 5m ./...`、`go vet ./...` 和 `git diff --check` 通过。
-- `AIW_VERSION=v0.3.0 scripts/build-release.sh` 构建 macOS 与 Linux 的 arm64、amd64 产物。macOS arm64 真实二进制验证版本、命令帮助、自带 Skill、初始化、记录、体检、召回、候选筛选、ZIP 和清理，其他三个产物核对文件架构。
-- 用同一 macOS arm64 二进制在实际 Python v1 数据的独立副本上重建视图、读取生效决策和原有时间线，再追加新记录并回读。数据中有三条存量仓摘要超过默认 80 字符，原文保留，`check` 按新上限准确报出。
+- `go test ./...`、`go test -race -timeout 5m ./...`、`go vet ./...` 和 `git diff --check` 通过。用临时 Git 仓验证了两仓物化前后、根仓与业务仓改动、分支不匹配、结构损坏、凭据拒绝、内容筛选和导出前后文件一致。
+- `scripts/build-release.sh` 已构建 macOS 和 Linux 的 arm64、amd64 产物。macOS arm64 二进制实测内置技能、记录、体检、交接、按 ID 复查和重复导出。其余三个产物已核对架构。
 
-## 交接
+## 后续
 
-- 本次交付停在 AIW 本地工作区。远端 Release、真实社区 Skill 分发和现有 Agent Repo 升级由后续发布流程验证。
+本次未发布 CLI 或验证社区技能分发。合入后按现有发布流程处理。旧客户端可组合使用 `context brief` 和 `context recall`。分享前仍需核对自由文本的受众范围。
