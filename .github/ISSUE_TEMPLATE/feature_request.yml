@@ -1,0 +1,37 @@
+name: Feature Request
+description: 提出新能力、工作流改进或文档建议
+title: "[feat]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 所属模块
+      options:
+        - 多仓工作流（repo / change / lifecycle）
+        - Agent Repo 与 Change Context（init / agents / context / workspace）
+        - 全局规则维护（rules generate / check）
+        - 安装与分发（npm / npx / Release / bootstrap）
+        - 文档与 AI Skills
+        - 其他
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与痛点
+      description: 描述你在跨仓开发或 AI Agent 协作中遇到的具体问题。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 期望方案
+      description: 你希望 AIW 如何支持？请同时考虑 AIW 不接管控制面/业务代码交付的产品边界。
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 备选方案或上下文
+      description: 现有变通做法、相关工具参考或补充说明。

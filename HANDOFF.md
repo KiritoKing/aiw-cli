@@ -1,16 +1,30 @@
 # AIW Handoff
 
-2026-12-14 · Change Context 交接摘要
+2026-12-21 · 开源产品化规范与 `@chlrc/aiw` npm/npx 原生分发（已同步 `origin/master` 含 `context handoff`）
 
 ## 已实现
 
-`aiw context handoff` 在 Context 锁内读取并校验活跃的 v1 记录，从同一份数据生成 Markdown 或 JSON。默认给出需求、仓库进度、开放事项、生效决策和验证依据。`--next` 只补充当前导出，`--live` 复用 `change status` 的就绪与改动统计。技能和启用 Context 时的托管规则已同步。设计见[交接摘要](docs/2026-12-14-context-handoff.md)。
+- **开源产品化与双友好文档体系**：确立「跨仓工作流的 AI 上下文一站式解决方案」定位，围绕多仓工作流组织、Agent Repo 组织与全局规则维护（Segments → Compose → Link）重构文档。设计记录见 [OSS & npm Distribution](docs/2026-12-01-oss-and-npm-distribution.md)。
+  - 根目录新增 `LICENSE`（MIT）、`README.en.md`、`CONTRIBUTING.md`、`CHANGELOG.md`、`SECURITY.md`、`llms.txt`，并重写 `README.md` 与 `.github/ISSUE_TEMPLATE/`、`.github/PULL_REQUEST_TEMPLATE.md`。
+  - `docs/` 下新增总索引 `docs/README.md`、5 篇专题指南（`docs/guides/quickstart.md`、`multi-repo-workflow.md`、`agent-repo.md`、`global-rules.md`、`ai-integration.md`）与 2 篇参考手册（`docs/reference/cli.md`、`configuration.md`），同步更新 `docs/development.md` 与 `AGENTS.md`，并完整补齐 PR #3 新增的 `aiw context handoff` 文档覆盖。
+- **npm / npx 原生二进制分发（`optionalDependencies` 模式）**：
+  - 新增 `npm/aiw/`（`@chlrc/aiw` 零 `postinstall` 启动器、`lib/resolve.js`、`bin/aiw` 与 `test/resolve.test.mjs`），通过 `optionalDependencies` 绑定 4 个平台静态二进制子包（`@chlrc/aiw-darwin-arm64`、`@chlrc/aiw-darwin-x64`、`@chlrc/aiw-linux-arm64`、`@chlrc/aiw-linux-x64`）。
+  - 新增 `scripts/package-npm.mjs`（消费 `dist/aiw-*` 暂存并打包全部 5 个包）与 `scripts/publish-npm.mjs`（按「先 4 个平台子包，后主包」顺序发布，支持 `--dry-run`、`--tag`、`--registry`、`--provenance`、`--ignore-existing`）。
+  - 升级 `.github/workflows/ci.yml`：PR/`master` 自动执行 npm 单测、打包与 `--ignore-scripts --offline` 本地 tarball 安装冒烟测试；`v*` tag 在 GitHub Release 之后执行 `publish-npm`（需配置仓库 Secret `NPM_TOKEN`）。
 
 ## 已验证
 
-- `go test ./...`、`go test -race -timeout 5m ./...`、`go vet ./...` 和 `git diff --check` 通过。用临时 Git 仓验证了两仓物化前后、根仓与业务仓改动、分支不匹配、结构损坏、凭据拒绝、内容筛选和导出前后文件一致。
-- `scripts/build-release.sh` 已构建 macOS 和 Linux 的 arm64、amd64 产物。macOS arm64 二进制实测内置技能、记录、体检、交接、按 ID 复查和重复导出。其余三个产物已核对架构。
+- 已变基至 `origin/master`（`52d7576`，包含 PR #3 `aiw context handoff`）。
+- `go test -race -timeout 5m ./...`（106.9s）与 `go vet ./...` 全部通过。
+- `node --test npm/aiw/test/*.test.mjs` 9/9 通过（平台映射、错误诊断、`AIW_BINARY_PATH` 覆盖、退出码 0/1/2 与 `SIGTERM` 转发）。
+- `AIW_VERSION=v0.3.0 scripts/build-release.sh` + `node scripts/package-npm.mjs --version v0.3.0 --pack` + `node scripts/publish-npm.mjs --dry-run` 通过；确认 4 个平台包先于 `@chlrc/aiw` 主包发布且包体仅含最小发布文件。
+- 本机 macOS arm64 临时目录执行 `npm install --ignore-scripts --offline` 安装打包生成的 `chlrc-aiw-darwin-arm64-0.3.0.tgz` 与 `chlrc-aiw-0.3.0.tgz`，验证 `./node_modules/.bin/aiw version`（`v0.3.0`）、`--help`、`context handoff --help`、`doctor --json` 及 `rules check` 退出码 `2` 透传均通过。
+- YAML 语法校验（`.github/workflows/ci.yml` 与 3 个 Issue 模板）与 18 篇文档共 95 条相对链接校验全部通过；`git diff --check` 无异常；临时构建目录 `dist/` 已清理。
 
-## 后续
+## 后续与未验证项
 
-本次未发布 CLI 或验证社区技能分发。合入后按现有发布流程处理。旧客户端可组合使用 `context brief` 和 `context recall`。分享前仍需核对自由文本的受众范围。
+- **未在远端执行**：尚未向 npmjs.org 实际发布 `@chlrc/aiw` 及 4 个平台子包，也未在远端执行首次 `npx -y @chlrc/aiw@<ver>` 拉取验证。
+- **下一步**：
+  1. 确认本 PR 的 GitHub Actions `verify` 检查全绿后合入 `master`。
+  2. 在 GitHub 仓库 Settings → Secrets 中配置具备 `@chlrc` scope 发布权限的 `NPM_TOKEN`（Granular Access Token）。
+  3. 打新版本 tag（如 `v0.4.0`，同步更新 `npm/aiw/package.json` 版本号与 `CHANGELOG.md`）推送触发 GitHub Release + npm 自动发布，或在本机登录后执行 `AIW_VERSION=v0.4.0 scripts/build-release.sh && node scripts/package-npm.mjs --version v0.4.0 && node scripts/publish-npm.mjs`。

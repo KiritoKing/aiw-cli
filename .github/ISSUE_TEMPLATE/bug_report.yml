@@ -1,0 +1,41 @@
+name: Bug Report
+description: 报告 AIW CLI、npm 包或工作流中的异常行为
+title: "[bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: 问题描述
+      description: 简明描述发生了什么，以及你期望的行为。
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 最小复现步骤
+      description: 请给出可复现的命令序列（例如 aiw init / change materialize / rules check / context record）。
+      placeholder: |
+        1. 执行 `aiw ...`
+        2. 观察到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: env
+    attributes:
+      label: 环境信息
+      description: 请粘贴 `aiw version`、`aiw doctor --json`（注意移除本机敏感路径）及安装方式。
+      placeholder: |
+        - OS / Arch: macOS arm64 / Linux x64
+        - 安装方式: npx @chlrc/aiw / npm -g / go install / release tar.gz
+        - aiw version:
+        - git --version:
+        - node -v (如通过 npm 使用):
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 错误输出或 --verbose 日志
+      description: 请确保已脱敏任何凭据、令牌或私有地址。
+      render: shell
