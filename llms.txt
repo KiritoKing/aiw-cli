@@ -1,0 +1,52 @@
+# AIW
+
+> AIW is a Go CLI (distributed via npm `@chlrc/aiw`, Go, and GitHub Releases) that serves as a one-stop AI context and multi-repo Git worktree workflow toolkit: (1) multi-repo worktree pipeline (`aiw.yaml` catalog -> `.aiw/change.yaml` subset -> bare-store worktree materialization -> per-repo setup -> gated cleanup/close), (2) business-domain Agent Repo organization with opt-in progressive Change Context (`aiw context`), and (3) standalone modular global rules synchronization (`aiw rules`: Segments -> Compose -> Link).
+
+## Product Boundaries
+
+- Control planes (e.g. Paseo, Codex App) create and remove the Agent Repo Change worktree and run coding agents.
+- AIW manages ONLY business repo bare stores (`AIW_HOME`, default `~/.local/share/aiw`), business worktrees, `repos/<name>` symlinks, `aiw.code-workspace`, managed `AGENTS.md` blocks, opt-in `.aiw/context/`, and `aiw rules` snapshots.
+- Original local business checkouts are never modified. Materialization never implicitly fetches, clones, commits, pushes, or merges.
+- Each business repo keeps its own Git history and delivery workflow (`git -C repos/<name> ...`).
+
+## Install & Version Pinning
+
+- npm / npx (zero-postinstall `optionalDependencies` native binaries for darwin/linux arm64/x64):
+  - `npx -y @chlrc/aiw@<version> <command>`
+  - `npm install -g @chlrc/aiw`
+  - `npm install --save-dev --save-exact @chlrc/aiw@<version>`
+- Go: `go install github.com/KiritoKing/aiw-cli/cmd/aiw@latest`
+- Container lock: `.aiw/aiw-toolchain.env` + `.aiw/bootstrap-aiw.sh` (HTTPS + SHA-256)
+
+## Key Entry Points
+
+- [README (Chinese, primary)](README.md): Product overview, positioning, and quickstart.
+- [README (English)](README.en.md): English overview and quickstart.
+- [Documentation Hub](docs/README.md): Complete index of guides, references, and design records.
+- [AI & Control-Plane Integration Guide](docs/guides/ai-integration.md): Non-interactive flags, JSON contracts, exit codes, control-plane hooks, and concurrency locks.
+- [CLI Reference](docs/reference/cli.md): Exhaustive command tree, flags, JSON schemas, exit codes, and completions.
+- [Configuration Reference](docs/reference/configuration.md): Exact schemas for `aiw.yaml`, `.aiw/change.yaml`, `rules/config.yaml`, and environment variables.
+- [Repository Development Guide](AGENTS.md): Architecture map, safety invariants, and verification commands for AI contributors working on AIW itself.
+
+## Core Guides
+
+- [Quickstart](docs/guides/quickstart.md): End-to-end setup and workflow walkthrough.
+- [Multi-Repo Workflow](docs/guides/multi-repo-workflow.md): Catalog -> subset -> materialize -> setup -> repair -> close pipeline.
+- [Agent Repo & Change Context](docs/guides/agent-repo.md): Domain grouping, managed `AGENTS.md`, skills, L0/L1/L2 recall, credential checks, promotion, and immutable ZIP archives.
+- [Global Rules (Segments -> Compose -> Link)](docs/guides/global-rules.md): Modular rule composition, token budgeting (`o200k_base` / `cl100k_base`), symlink-preserving writes, and CI drift gates.
+
+## Bundled Agent Skills
+
+- [aiw-init](skills/aiw-init/SKILL.md): Initializing an Agent Repo and registering business repositories.
+- [aiw-reference](skills/aiw-reference/SKILL.md): Day-to-day Change selection, materialization, repair, status inspection, and gated close.
+- [aiw-context](skills/aiw-context/SKILL.md): Opt-in progressive Change Context recording, recall, promotion, and archiving.
+
+## Command Cheat Sheet for Agents
+
+- Global flags: `-C/--cwd <dir>`, `--no-input`, `--no-color`, `--verbose`
+- Diagnostics: `aiw version`, `aiw doctor --json`
+- Agent Repo setup: `aiw init <path> [--with-context] [--skip-skills]`, `aiw agents sync`, `aiw workspace sync`
+- Repo registry: `aiw repo list --json`, `aiw repo register <name> --source <dir>`, `aiw repo scan <dir>`, `aiw repo sync [name]`
+- Change lifecycle: `aiw change select --repo <name>`, `aiw change add-repo <name>`, `aiw change remove-repo <name>`, `aiw change materialize`, `aiw change status --json`, `aiw change setup [name]`, `aiw change cleanup <name>`, `aiw change repair`, `aiw change list --json`, `aiw change path <branch>`, `aiw change close [--allow-unpushed] [--discard-changes] [--allow-unarchived]`
+- Change Context (opt-in): `aiw context enable`, `aiw context init`, `aiw context brief --live [--json]`, `aiw context handoff [--next <action>] [--live] [--json]`, `aiw context recall ... [--json]`, `aiw context record <meta|requirement|open-item|asset|decision|repo|topic|note> ...`, `aiw context rebuild`, `aiw context check [--json]`, `aiw context promote-candidates [--json]`, `aiw context archive --id <YYYY-MM-slug> ...`
+- Global Rules (standalone): `aiw rules generate [--source <dir>] [--profile <p>] [-o <file>] [--json]`, `aiw rules check [--fix] [--json]` (exit 0 = clean, 1 = drift, 2 = error)

@@ -27,6 +27,8 @@
 - `internal/aiw/agent_context.go`、`skill_install.go`：托管区块同步及默认、可选和兜底 skill 安装。
 - `internal/aiw/context_*.go`：Change Context 命令、兼容 v1 的存储、渐进召回、预算与安全检查、反哺筛选和 ZIP 归档。
 - `internal/aiw/rules.go`、`rules_config.go`、`rules_output.go`：分板块规则命令、标记合成和 Token 计数、严格 YAML 配置以及受保护的原子写入。
+- `npm/aiw/`、`scripts/package-npm.mjs`、`scripts/publish-npm.mjs`：`@chlrc/aiw` 的零 `postinstall` npm 启动器、单测与四平台 `optionalDependencies` 打包/发布脚本。
+- `docs/README.md`、`docs/guides/`、`docs/reference/`、`llms.txt`：面向人类使用者与 AI 开发的分层文档体系和机器可读索引。
 - `docs/development.md`：现行开发上下文和变更文档约定；`HANDOFF.md`：当前活动交接。
 
 ## 开发规则
@@ -49,6 +51,7 @@
 go test ./...
 go vet ./...
 scripts/build-release.sh
+node --test npm/aiw/test/*.test.mjs
 ```
 
 `internal/aiw/integration_test.go` 使用临时 Git 仓验证控制面先创建根 worktree、AIW 后物化和关闭的流程。必要时以 `AIW_GIT` 指定可运行的 Git 路径。测试需同时覆盖正常流程、仓库范围变更、重复扫描、未推送与脏 worktree，以及中断恢复。

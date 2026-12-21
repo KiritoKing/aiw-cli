@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   verify:
-    name: Verify and build release artifacts
+    name: Verify Go CLI and npm packages
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,11 +19,39 @@ jobs:
         with:
           go-version-file: go.mod
           check-latest: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
       - run: go test ./...
       - run: go vet ./...
       - run: scripts/build-release.sh
         env:
           AIW_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+      - name: Test npm CLI wrapper
+        run: node --test npm/aiw/test/*.test.mjs
+      - name: Stage, pack, and smoke-test npm packages
+        env:
+          AIW_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || 'dev' }}
+        run: |
+          set -euo pipefail
+          npm_version="${AIW_VERSION#v}"
+          if [[ "$npm_version" == "dev" ]]; then
+            npm_version="0.0.0-dev"
+          fi
+          node scripts/package-npm.mjs --version "$npm_version" --pack
+          node scripts/publish-npm.mjs --dry-run
+          smoke_dir="$(mktemp -d)"
+          trap 'rm -rf -- "$smoke_dir"' EXIT
+          printf '{"name":"aiw-smoke","private":true}\n' > "$smoke_dir/package.json"
+          npm install --prefix "$smoke_dir" --ignore-scripts --no-audit --no-fund --offline \
+            "$PWD/dist/npm/tarballs/chlrc-aiw-linux-x64-${npm_version}.tgz" \
+            "$PWD/dist/npm/tarballs/chlrc-aiw-${npm_version}.tgz"
+          actual_version="$("$smoke_dir/node_modules/.bin/aiw" version)"
+          if [[ "$actual_version" != "$AIW_VERSION" ]]; then
+            echo "expected aiw version '$AIW_VERSION', got '$actual_version'" >&2
+            exit 1
+          fi
+          "$smoke_dir/node_modules/.bin/aiw" --help >/dev/null
       - uses: actions/upload-artifact@v4
         with:
           name: aiw-binaries-${{ github.sha }}
@@ -64,3 +92,34 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           AIW_VERSION: ${{ github.ref_name }}
         run: gh release create "$AIW_VERSION" release/*.tar.gz release/checksums.txt --repo "$GITHUB_REPOSITORY" --title "$AIW_VERSION" --generate-notes
+
+  publish-npm:
+    name: Publish npm packages
+    needs: [verify, release]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: aiw-binaries-${{ github.sha }}
+          path: dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          registry-url: 'https://registry.npmjs.org'
+      - name: Stage and publish @chlrc/aiw packages
+        env:
+          AIW_VERSION: ${{ github.ref_name }}
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
+            echo "::warning::NPM_TOKEN secret is not configured; skipping npm publish for ${AIW_VERSION}. Add NPM_TOKEN in repository secrets or publish manually via scripts/publish-npm.mjs."
+            exit 0
+          fi
+          node scripts/package-npm.mjs --version "$AIW_VERSION"
+          node scripts/publish-npm.mjs --provenance --ignore-existing

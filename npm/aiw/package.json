@@ -1,0 +1,60 @@
+{
+  "name": "@chlrc/aiw",
+  "version": "0.3.0",
+  "description": "One-stop AI context and multi-repo Git worktree workflow CLI for Agent Repos, Change Context, and modular global rules.",
+  "license": "MIT",
+  "keywords": [
+    "aiw",
+    "ai",
+    "agent",
+    "multi-repo",
+    "worktree",
+    "git",
+    "context",
+    "agents-md",
+    "rules",
+    "workflow",
+    "cli"
+  ],
+  "homepage": "https://github.com/KiritoKing/aiw-cli#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KiritoKing/aiw-cli.git"
+  },
+  "bugs": {
+    "url": "https://github.com/KiritoKing/aiw-cli/issues"
+  },
+  "bin": {
+    "aiw": "bin/aiw"
+  },
+  "files": [
+    "bin/aiw",
+    "lib/resolve.js",
+    "README.md",
+    "LICENSE"
+  ],
+  "os": [
+    "darwin",
+    "linux"
+  ],
+  "cpu": [
+    "arm64",
+    "x64"
+  ],
+  "optionalDependencies": {
+    "@chlrc/aiw-darwin-arm64": "0.3.0",
+    "@chlrc/aiw-darwin-x64": "0.3.0",
+    "@chlrc/aiw-linux-arm64": "0.3.0",
+    "@chlrc/aiw-linux-x64": "0.3.0"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
