@@ -10,7 +10,7 @@ account-stack/                         # 业务域 Agent Repo（持久 Git 仓�
 ├── AGENTS.md                          # 团队跨仓协作规范（含 <!-- aiw:start/end --> 托管块）
 ├── docs/                              # 团队常青业务文档（架构、领域契约、跨仓拓扑）
 ├── .agents/
-│   └── skills/                        # 业务通用 Skills + AIW 内置 Skills（aiw-init / aiw-reference / aiw-context）
+│   └── skills/                        # 业务通用 Skills + AIW 内置 Skills（aiw-init / aiw-reference / aiw-context / aiw-archive-session）
 ├── .aiw/
 │   ├── change.yaml                    # [Change worktree] 本次需求选中的业务仓子集
 │   ├── context/                       # [Change worktree, opt-in] 活跃的渐进式 Change Context
@@ -54,7 +54,7 @@ AIW 不依据 `metadata` 改变 Git 或 worktree 行为，但会在 `aiw repo li
 
 ### Skills 维护
 
-- `aiw init` 默认通过社区 `npx skills add` 从公开仓库以项目级、非交互、复制模式安装 `aiw-init` 与 `aiw-reference`（加 `--with-context` 时同时安装 `aiw-context`）。
+- `aiw init` 默认通过社区 `npx skills add` 从公开仓库以项目级、非交互、复制模式安装 `aiw-init` 与 `aiw-reference`（加 `--with-context` 时同时安装 `aiw-context` 与 `aiw-archive-session`）。
 - 缺少 Node / `npx` 时，自动使用 Go 二进制内置的同版本 Skill 快照兜底，且绝不覆盖已有不同内容的同名文件。
 - 使用自定义 Skill 分发器时可传 `--skip-skills`。后续 Skill 升级由社区 `skills` CLI 或团队工具完成。
 
@@ -70,7 +70,7 @@ AIW 不依据 `metadata` 改变 Git 或 worktree 行为，但会在 `aiw repo li
 # 方式 A：新建 Agent Repo 时开启
 aiw init ~/agent-repos/account-stack --with-context
 
-# 方式 B：已有 Agent Repo 一键开启（自动更新 aiw.yaml、AGENTS.md 并安装 aiw-context skill）
+# 方式 B：已有 Agent Repo 一键开启（自动更新 aiw.yaml、AGENTS.md 并安装 aiw-context 与 aiw-archive-session skill）
 aiw context enable
 ```
 

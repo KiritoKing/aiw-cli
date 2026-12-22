@@ -35,6 +35,7 @@
 
 | 日期 | 设计记录 |
 | --- | --- |
+| 2026-12-22 | [原生内置 `aiw-archive-session` Skill（ADR 沉淀与通用 Harness 会话归档）](./2026-12-22-archive-session-skill.md) |
 | 2026-12-14 | [从 Change Context 导出交接摘要](./2026-12-14-context-handoff.md) |
 | 2026-12-01 | [开源产品化规范与 npm/npx 分发架构](./2026-12-01-oss-and-npm-distribution.md) |
 | 2026-11-30 | [Opt-In Change Context](./2026-11-30-change-context.md) |

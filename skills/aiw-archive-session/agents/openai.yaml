@@ -1,0 +1,4 @@
+interface:
+  display_name: "AIW Archive Session"
+  short_description: "Record ADR decisions to AIW context and archive the session"
+  default_prompt: "Use $aiw-archive-session to record ADR decisions and milestones into .aiw/context/, run aiw context check, and archive the session in the active harness."

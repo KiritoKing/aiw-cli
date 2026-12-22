@@ -40,6 +40,7 @@
 - [aiw-init](skills/aiw-init/SKILL.md): Initializing an Agent Repo and registering business repositories.
 - [aiw-reference](skills/aiw-reference/SKILL.md): Day-to-day Change selection, materialization, repair, status inspection, and gated close.
 - [aiw-context](skills/aiw-context/SKILL.md): Opt-in progressive Change Context recording, recall, promotion, and archiving.
+- [aiw-archive-session](skills/aiw-archive-session/SKILL.md): Distill ADR decisions and milestones from a session into `.aiw/context/`, verify with `aiw context check`, and soft-archive the session on any archive-capable harness.
 
 ## Command Cheat Sheet for Agents
 

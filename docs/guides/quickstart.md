@@ -34,7 +34,7 @@ cd ~/agent-repos/account-stack
 - `aiw.yaml`：固定业务仓全集配置
 - `AGENTS.md`：包含 `<!-- aiw:start -->` / `<!-- aiw:end -->` 托管区块（多仓 Git 规则与上下文规则）
 - `.gitignore`：加入 `/repos/` 忽略规则
-- `.agents/skills/`：安装 `aiw-init`、`aiw-reference`（以及 `--with-context` 时的 `aiw-context`）
+- `.agents/skills/`：安装 `aiw-init`、`aiw-reference`（以及 `--with-context` 时的 `aiw-context`、`aiw-archive-session`）
 - `.aiw/aiw-toolchain.env` 与 `.aiw/bootstrap-aiw.sh`：无 Node 容器可用的 SHA-256 锁脚本
 - `aiw.code-workspace`：自动生成的 VS Code 多仓工作区（通过本机 `info/exclude` 忽略）
 

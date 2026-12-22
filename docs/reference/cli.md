@@ -79,7 +79,7 @@ source <(aiw completion bash)
 
 | 命令 | 关键标志 | 说明 |
 | --- | --- | --- |
-| `aiw context enable` | `--skip-skills` | 开启 `context.enabled: true`、同步 `AGENTS.md` 并安装 `aiw-context` Skill |
+| `aiw context enable` | `--skip-skills` | 开启 `context.enabled: true`、同步 `AGENTS.md` 并安装 `aiw-context` 与 `aiw-archive-session` Skills |
 | `aiw context init` | `--title`, `--goal`, `--stage`, `--focus` | 初始化或补齐 `.aiw/context/` 目录与派生视图 |
 | `aiw context brief` | `--live` | 读取 L0 路由卡（`--live` 附加选中业务仓实时 Git 分支/HEAD/dirty 状态） |
 | `aiw context handoff` | `--next <action>`, `--live` | 从活跃 v1 上下文向 stdout 导出只读 Markdown（或 `--json`）交接摘要，含目标、需求、各仓摘要、未解决事项、生效决策及 `report`/`pipeline`/`mr` 验证依据；`--live` 附加根仓与业务仓就绪/改动统计，不写回状态 |

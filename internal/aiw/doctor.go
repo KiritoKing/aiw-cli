@@ -171,6 +171,12 @@ func (r commandEnv) checkContext(report *DoctorReport, root string, cfg ProjectC
 	} else {
 		report.add("context-skill", "pass", skillPath)
 	}
+	archiveSessionSkillPath := filepath.Join(root, ".agents", "skills", "aiw-archive-session", "SKILL.md")
+	if info, statErr := os.Lstat(archiveSessionSkillPath); statErr != nil || !info.Mode().IsRegular() {
+		report.add("context-archive-session-skill", "warn", "aiw-archive-session skill is missing; run aiw context enable")
+	} else {
+		report.add("context-archive-session-skill", "pass", archiveSessionSkillPath)
+	}
 	contextDir, err := contextSafePath(root, filepath.Join(".aiw", "context"))
 	if err != nil {
 		report.add("context-store", "fail", err.Error())

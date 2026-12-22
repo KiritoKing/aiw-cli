@@ -102,15 +102,16 @@ AIW 与上层控制面遵循严格的边界分工：
 
 ## 4. 内置 Agent Skills
 
-AIW 随源码与 Go 二进制内置三份符合 Agent Skills 规范的指令文件（位于 [`skills/`](../../skills/)）：
+AIW 随源码与 Go 二进制内置四份符合 Agent Skills 规范的指令文件（位于 [`skills/`](../../skills/)）：
 
 | Skill | 适用时机 | 关键职责 |
 | --- | --- | --- |
 | [`aiw-init`](../../skills/aiw-init/SKILL.md) | 初始化 Agent Repo 与登记业务仓 | 引导 `aiw init`、配置 `aiw.yaml`、`repo scan/register` 与基线同步 |
 | [`aiw-reference`](../../skills/aiw-reference/SKILL.md) | 日常跨仓需求开发与关闭 | 引导选仓、`materialize`、`status --json` 门禁、分仓交付、故障恢复与 `change close` |
 | [`aiw-context`](../../skills/aiw-context/SKILL.md) | 启用 `context.enabled: true` 时 | 引导会话启动读 L0、按需 `recall`、无感记录决策/进展、只读 `handoff` 交接导出、default-deny 反哺与 `archive` |
+| [`aiw-archive-session`](../../skills/aiw-archive-session/SKILL.md) | 启用 `context.enabled: true` 且需归档单条会话时 | 将当前或已完成会话的 ADR 决策与里程碑沉淀至 `.aiw/context/`，通过 `aiw context check` 门禁后，在任意支持归档的 Harness（如 Paseo、Antigravity 等）上执行可恢复软归档（不触碰 Change 级 `aiw context archive` 或删除会话） |
 
-三份 Skill 均包含 `<!-- AIW-GO-WORKTREE-V1 -->` 兼容标记，用于在通过社区 `npx skills add` 安装时核对版本一致性。
+四份 Skill 均包含 `<!-- AIW-GO-WORKTREE-V1 -->` 兼容标记，用于在通过社区 `npx skills add` 安装时核对版本一致性。
 
 ## 5. 并发与锁语义
 

@@ -31,6 +31,7 @@ This skill applies when the current Agent Repo enables `context.enabled: true` i
 
 ## Long-term memory and close
 
+- Before archiving a single completed session in any harness while the Change remains active, use `aiw-archive-session` to distill ADR decisions and milestones into `.aiw/context/`, verify with `aiw context check`, and soft-archive that session via the harness. Do not run `aiw context archive` for single-session cleanup.
 - Run `aiw context promote-candidates` and keep its default-deny bar. Promote only durable, evidence-backed knowledge into configured `docsDirs`.
 - Before the control plane removes the Change worktree, run `aiw context check` and archive completed context with `aiw context archive`.
 - Use `aiw context recall --archives` to list archives and `aiw context recall --archive <id>` to inspect one without extracting it.

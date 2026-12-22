@@ -97,6 +97,9 @@ func TestChangeContextOptInAndSkill(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw-context")); !os.IsNotExist(err) {
 		t.Fatalf("default init installed context skill: %v", err)
 	}
+	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw-archive-session")); !os.IsNotExist(err) {
+		t.Fatalf("default init installed archive-session skill: %v", err)
+	}
 	for _, args := range [][]string{
 		{"init"}, {"brief"}, {"recall", "--archives"}, {"record", "note", "--summary", "note"},
 		{"rebuild"}, {"check"}, {"promote-candidates"}, {"archive"},
@@ -118,16 +121,51 @@ func TestChangeContextOptInAndSkill(t *testing.T) {
 		t.Fatalf("enable failed to preserve config: %s", updated)
 	}
 	if !bytes.HasPrefix(readContextFixture(t, root, "AGENTS.md"), []byte("Team guideline.")) ||
-		!bytes.Contains(readContextFixture(t, root, "AGENTS.md"), []byte("aiw context brief")) {
+		!bytes.Contains(readContextFixture(t, root, "AGENTS.md"), []byte("aiw context brief")) ||
+		!bytes.Contains(readContextFixture(t, root, "AGENTS.md"), []byte("aiw-archive-session")) {
 		t.Fatal("managed instructions lost user content or context rule")
 	}
 	skill := readContextFixture(t, root, ".agents/skills/aiw-context/SKILL.md")
 	if !bytes.Contains(skill, []byte(skillCompatibilityMarker)) {
 		t.Fatal("context skill missing compatibility marker")
 	}
+	archiveSessionSkill := readContextFixture(t, root, ".agents/skills/aiw-archive-session/SKILL.md")
+	if !bytes.Contains(archiveSessionSkill, []byte(skillCompatibilityMarker)) {
+		t.Fatal("archive-session skill missing compatibility marker")
+	}
+	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw-archive-session/agents/openai.yaml")); err != nil {
+		t.Fatalf("archive-session openai.yaml missing: %v", err)
+	}
 	contextCLI(t, root, "context", "enable")
 	if !bytes.Equal(updated, readContextFixture(t, root, "aiw.yaml")) {
 		t.Fatal("repeated enable changed config")
+	}
+	// Simulate an existing context-enabled repo upgrading to receive aiw-archive-session.
+	if err := os.RemoveAll(filepath.Join(root, ".agents/skills/aiw-archive-session")); err != nil {
+		t.Fatal(err)
+	}
+	warnDoctor := decodeContextResult[DoctorReport](t, contextCLI(t, root, "doctor", "--json"))
+	if !warnDoctor.OK {
+		t.Fatalf("missing aiw-archive-session should warn without failing doctor: %+v", warnDoctor)
+	}
+	foundWarn := false
+	for _, check := range warnDoctor.Checks {
+		if check.Name == "context-archive-session-skill" && check.Status == "warn" {
+			foundWarn = true
+		}
+	}
+	if !foundWarn {
+		t.Fatalf("doctor did not warn on missing aiw-archive-session: %+v", warnDoctor.Checks)
+	}
+	contextCLI(t, root, "context", "enable")
+	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw-archive-session/SKILL.md")); err != nil {
+		t.Fatalf("enable did not backfill aiw-archive-session: %v", err)
+	}
+	archiveSkillPath := ".agents/skills/aiw-archive-session/SKILL.md"
+	writeContextFixture(t, root, archiveSkillPath, "user-managed archive skill\n")
+	contextCLIFails(t, root, "conflict", "context", "enable")
+	if string(readContextFixture(t, root, archiveSkillPath)) != "user-managed archive skill\n" {
+		t.Fatal("enable overwrote a conflicting archive-session skill")
 	}
 	skillPath := ".agents/skills/aiw-context/SKILL.md"
 	writeContextFixture(t, root, skillPath, "user-managed skill\n")
@@ -178,6 +216,9 @@ func TestChangeContextConfig(t *testing.T) {
 func TestChangeContextRecordRecallAndCheck(t *testing.T) {
 	root := contextProjectFixture(t, "--with-context")
 	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw-context/SKILL.md")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw-archive-session/SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
 	contextCLI(t, root, "context", "init", "--title", "Context delivery", "--goal", "Coordinate teams", "--stage", "integration")
@@ -265,7 +306,7 @@ func TestChangeContextRecordRecallAndCheck(t *testing.T) {
 	contextCLIFails(t, root, "supersedes cycle", "context", "record", "decision", "--id", "DEC-001", "--supersedes", "DEC-002")
 	contextCLIFails(t, root, "requires --archive", "context", "recall", "--file", "state.json")
 	doctor, _ := runChangeContextCLI(root, "doctor", "--json")
-	for _, part := range []string{"context-rules", "context-skill", "context-store", "o200k_base"} {
+	for _, part := range []string{"context-rules", "context-skill", "context-archive-session-skill", "context-store", "o200k_base"} {
 		if !strings.Contains(doctor, part) {
 			t.Fatalf("doctor missed %q: %s", part, doctor)
 		}
@@ -511,6 +552,9 @@ func TestChangeContextOptInInstallerOfflineFallback(t *testing.T) {
 	contextCLI(t, root, "context", "enable", "--json")
 	if !bytes.Contains(readContextFixture(t, root, ".agents/skills/aiw-context/SKILL.md"), []byte(skillCompatibilityMarker)) {
 		t.Fatal("offline opt-in did not install the bundled skill")
+	}
+	if !bytes.Contains(readContextFixture(t, root, ".agents/skills/aiw-archive-session/SKILL.md"), []byte(skillCompatibilityMarker)) {
+		t.Fatal("offline opt-in did not install the bundled archive-session skill")
 	}
 }
 

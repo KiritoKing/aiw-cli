@@ -14,7 +14,8 @@ import (
 )
 
 var aiwSkillNames = []string{"aiw-init", "aiw-reference"}
-var aiwContextSkillNames = []string{"aiw-init", "aiw-reference", "aiw-context"}
+var aiwContextOnlySkillNames = []string{"aiw-context", "aiw-archive-session"}
+var aiwContextSkillNames = []string{"aiw-init", "aiw-reference", "aiw-context", "aiw-archive-session"}
 
 const skillCompatibilityMarker = "AIW-GO-WORKTREE-V1"
 
@@ -23,7 +24,7 @@ func (r commandEnv) installSkills(root string) error {
 }
 
 func (r commandEnv) installContextSkill(root string) error {
-	return r.installSkillsNamed(root, []string{"aiw-context"})
+	return r.installSkillsNamed(root, aiwContextOnlySkillNames)
 }
 
 func (r commandEnv) installProjectSkills(root string, withContext bool) error {
@@ -43,7 +44,7 @@ func (r commandEnv) installSkillsNamed(root string, names []string) error {
 		fmt.Fprintln(r.ErrOut, "Node or npx unavailable; installing bundled AIW skills")
 		return installBundledSkillsNamed(root, names)
 	}
-	optIn := slices.Contains(names, "aiw-context")
+	optIn := slices.Contains(names, "aiw-context") || slices.Contains(names, "aiw-archive-session")
 	var pending []string
 	for _, name := range names {
 		path := filepath.Join(root, ".agents", "skills", name)
@@ -99,21 +100,38 @@ func (r commandEnv) installSkillsNamed(root string, names []string) error {
 }
 
 func matchesBundledSkill(root, name string) bool {
-	rel := filepath.Join(".agents", "skills", name, "SKILL.md")
-	path, err := contextSafePath(root, rel)
-	if err != nil {
-		return false
-	}
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() {
-		return false
-	}
-	current, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	bundled, err := fs.ReadFile(aiwskills.Files, name+"/SKILL.md")
-	return err == nil && bytes.Equal(current, bundled)
+	matched := true
+	err := fs.WalkDir(aiwskills.Files, name, func(source string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil {
+			return walkErr
+		}
+		if entry.IsDir() {
+			return nil
+		}
+		rel := filepath.Join(".agents", "skills", filepath.FromSlash(source))
+		path, err := contextSafePath(root, rel)
+		if err != nil {
+			matched = false
+			return fs.SkipAll
+		}
+		info, err := os.Lstat(path)
+		if err != nil || !info.Mode().IsRegular() {
+			matched = false
+			return fs.SkipAll
+		}
+		current, err := os.ReadFile(path)
+		if err != nil {
+			matched = false
+			return fs.SkipAll
+		}
+		bundled, err := fs.ReadFile(aiwskills.Files, source)
+		if err != nil || !bytes.Equal(current, bundled) {
+			matched = false
+			return fs.SkipAll
+		}
+		return nil
+	})
+	return err == nil && matched
 }
 
 func checkSkillParents(root string) error {

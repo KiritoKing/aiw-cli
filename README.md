@@ -157,7 +157,7 @@ aiw -C ~/rule-repo rules check --profile codex -o rules/generated/codex/AGENTS.m
 ### 面向 AI 开发者与 Agent Harness
 
 - [`llms.txt`](./llms.txt) — 面向 LLM / Agent 的一跳机器可读项目索引
-- [AI 与控制面集成指南](./docs/guides/ai-integration.md) — JSON 契约、非交互模式、内置 Skills（`aiw-init` / `aiw-reference` / `aiw-context`）与控制面钩子
+- [AI 与控制面集成指南](./docs/guides/ai-integration.md) — JSON 契约、非交互模式、内置 Skills（`aiw-init` / `aiw-reference` / `aiw-context` / `aiw-archive-session`）与控制面钩子
 - [`AGENTS.md`](./AGENTS.md) — 在本仓库内开发 AIW 时需遵循的架构与验证规范
 - [开发上下文 (`docs/development.md`)](./docs/development.md) — 现行架构细节、重大变更事前文档与交接规范
 
