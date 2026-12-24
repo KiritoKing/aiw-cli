@@ -121,7 +121,7 @@ func TestChangeContextOptInAndSkill(t *testing.T) {
 		!bytes.Contains(readContextFixture(t, root, "AGENTS.md"), []byte("aiw context brief")) {
 		t.Fatal("managed instructions lost user content or context rule")
 	}
-	skill := readContextFixture(t, root, ".agents/skills/aiw-context/SKILL.md")
+	skill := readContextFixture(t, root, ".agents/skills/aiw/SKILL.md")
 	if !bytes.Contains(skill, []byte(skillCompatibilityMarker)) {
 		t.Fatal("context skill missing compatibility marker")
 	}
@@ -129,7 +129,7 @@ func TestChangeContextOptInAndSkill(t *testing.T) {
 	if !bytes.Equal(updated, readContextFixture(t, root, "aiw.yaml")) {
 		t.Fatal("repeated enable changed config")
 	}
-	skillPath := ".agents/skills/aiw-context/SKILL.md"
+	skillPath := ".agents/skills/aiw/SKILL.md"
 	writeContextFixture(t, root, skillPath, "user-managed skill\n")
 	contextCLIFails(t, root, "conflict", "context", "enable")
 	if string(readContextFixture(t, root, skillPath)) != "user-managed skill\n" {
@@ -177,7 +177,7 @@ func TestChangeContextConfig(t *testing.T) {
 
 func TestChangeContextRecordRecallAndCheck(t *testing.T) {
 	root := contextProjectFixture(t, "--with-context")
-	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw-context/SKILL.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw/SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
 	contextCLI(t, root, "context", "init", "--title", "Context delivery", "--goal", "Coordinate teams", "--stage", "integration")
@@ -509,7 +509,7 @@ func TestChangeContextOptInInstallerOfflineFallback(t *testing.T) {
 	t.Setenv("PATH", fakeBin)
 	contextCLI(t, root, "context", "enable", "--json")
 	contextCLI(t, root, "context", "enable", "--json")
-	if !bytes.Contains(readContextFixture(t, root, ".agents/skills/aiw-context/SKILL.md"), []byte(skillCompatibilityMarker)) {
+	if !bytes.Contains(readContextFixture(t, root, ".agents/skills/aiw/SKILL.md"), []byte(skillCompatibilityMarker)) {
 		t.Fatal("offline opt-in did not install the bundled skill")
 	}
 }

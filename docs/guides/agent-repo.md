@@ -10,7 +10,7 @@ account-stack/                         # 业务域 Agent Repo（持久 Git 仓�
 ├── AGENTS.md                          # 团队跨仓协作规范（含 <!-- aiw:start/end --> 托管块）
 ├── docs/                              # 团队常青业务文档（架构、领域契约、跨仓拓扑）
 ├── .agents/
-│   └── skills/                        # 业务通用 Skills + AIW 内置 Skills（aiw-init / aiw-reference / aiw-context）
+│   └── skills/                        # 业务通用 Skills + AIW 内置 Skill（aiw + references）
 ├── .aiw/
 │   ├── change.yaml                    # [Change worktree] 本次需求选中的业务仓子集
 │   ├── context/                       # [Change worktree, opt-in] 活跃的渐进式 Change Context
@@ -54,9 +54,23 @@ AIW 不依据 `metadata` 改变 Git 或 worktree 行为，但会在 `aiw repo li
 
 ### Skills 维护
 
-- `aiw init` 默认通过社区 `npx skills add` 从公开仓库以项目级、非交互、复制模式安装 `aiw-init` 与 `aiw-reference`（加 `--with-context` 时同时安装 `aiw-context`）。
+- `aiw init` 默认通过社区 `npx skills add` 从公开仓库以项目级、非交互、复制模式安装统一的 `aiw` Skill 与 references（Context 仍由配置启用）。
 - 缺少 Node / `npx` 时，自动使用 Go 二进制内置的同版本 Skill 快照兜底，且绝不覆盖已有不同内容的同名文件。
 - 使用自定义 Skill 分发器时可传 `--skip-skills`。后续 Skill 升级由社区 `skills` CLI 或团队工具完成。
+
+
+### v1.0.0 Skill 迁移
+
+v1.0.0 的 Skill 分发名称发生 breaking change。旧安装器参数、Agent 入口引用与 Skill 发现配置需要从 `aiw-init`、`aiw-reference`、`aiw-context` 迁移为唯一的 `aiw`。其三个 references 提供原初始化、跨仓工作流、Change Context 指引。
+
+待 v1.0.0 制品与相应 Skill 源发布后：
+
+1. 按项目原有包管理器或经校验的 bootstrap 更新 AIW 版本锁到 v1.0.0。
+2. 用原 Skill 安装器在项目范围安装 `aiw`（社区安装器可用 `npx skills add KiritoKing/aiw-cli --skill aiw --agent universal --copy --yes`），确认入口和三个 references 完整。
+3. 将调用或配置中的旧三名称统一改为 `aiw`。已有旧 Skill 文件及自定义改动保留，确认新入口及自定义内容后由项目维护者处理旧入口，CLI 不会自动删除或覆盖它们。
+4. 执行 `aiw agents sync`、`aiw lint --json`，核对托管块和项目配置。Context 仍由 `context.enabled` 控制，原 v1 活跃上下文与归档继续使用。
+
+全局规则迁移独立进行。新写入入口为 `sync-ai-context rules generate/check --source ... --profile ... -o ...`（`check --fix` 支持修复）；同一输出快照只选择一个写入者。v1.0.0 保留 `aiw rules` 完整兼容，双端验收且至少经历一个兼容版本后再评估移除。
 
 ---
 
@@ -70,7 +84,7 @@ AIW 不依据 `metadata` 改变 Git 或 worktree 行为，但会在 `aiw repo li
 # 方式 A：新建 Agent Repo 时开启
 aiw init ~/agent-repos/account-stack --with-context
 
-# 方式 B：已有 Agent Repo 一键开启（自动更新 aiw.yaml、AGENTS.md 并安装 aiw-context skill）
+# 方式 B：已有 Agent Repo 一键开启（自动更新 aiw.yaml、AGENTS.md 并安装 aiw skill）
 aiw context enable
 ```
 

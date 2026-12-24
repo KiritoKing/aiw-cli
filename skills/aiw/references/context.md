@@ -1,10 +1,3 @@
----
-name: aiw-context
-description: Record, recall and hand off an active AIW Change across sessions or harnesses. Export a read-only Markdown or JSON summary when Change Context is enabled.
----
-
-<!-- AIW-GO-WORKTREE-V1 -->
-
 # AIW Change Context
 
 This skill applies when the current Agent Repo enables `context.enabled: true` in `aiw.yaml`.

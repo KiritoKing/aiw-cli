@@ -11,7 +11,8 @@
 - 不实现 OpenSpec、Agent 控制、终端面板、业务提交、合并、push、PR 或发布流程。
 - 根仓 `AGENTS.md` 的 AIW 托管区块包含多仓 Git 规则，启用 Change Context 时追加上下文协作规则。用户规则保留在区块外。Skill 安装沿用社区 `npx skills` 和内置 Go 副本。
 - `aiw context` 是 Agent Repo 可选能力，管理 Change worktree 中的渐进召回、结构化记录、预算体检和不可变归档。业务仓交付仍由各仓维护。
-- `aiw rules` 独立于 Agent Repo，根据规则仓的 profile 生成和检查分板块 `AGENTS.md` 快照，使用内置词表离线核算整份快照的 Token 预算。
+- `aiw lint` 是零 LLM 本地门禁，默认只读，显式修复仅更新 AIW 托管块。
+- `aiw rules` 冻结兼容，全局规则的迁移由 sync-ai-context 承接；双端验收且至少经历一个兼容版本后另批删除。
 
 ## 实现位置
 
@@ -24,7 +25,8 @@
 - `internal/aiw/change.go`、`close.go`：业务 worktree 物化、状态、修复和释放。
 - `internal/aiw/lifecycle.go`：工作区生命周期配置、逐仓 setup/cleanup、释放回退与执行状态。
 - `internal/aiw/git.go`、`lock.go`：可取消的系统 Git CLI 调用、脱敏诊断和文件锁。
-- `internal/aiw/agent_context.go`、`skill_install.go`：托管区块同步及默认、可选和兜底 skill 安装。
+- `internal/aiw/agent_context.go`、`skill_install.go`：托管区块同步及统一 aiw skill 安装。
+- `internal/aiw/lint.go`：Agent Repo 静态检查、脱敏、预算与安全修复。
 - `internal/aiw/context_*.go`：Change Context 命令、兼容 v1 的存储、渐进召回、预算与安全检查、反哺筛选和 ZIP 归档。
 - `internal/aiw/rules.go`、`rules_config.go`、`rules_output.go`：分板块规则命令、标记合成和 Token 计数、严格 YAML 配置以及受保护的原子写入。
 - `npm/aiw/`、`scripts/package-npm.mjs`、`scripts/publish-npm.mjs`：`@chlrc/aiw` 的零 `postinstall` npm 启动器、单测与四平台 `optionalDependencies` 打包/发布脚本。

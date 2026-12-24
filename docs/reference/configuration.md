@@ -69,11 +69,11 @@ profiles:                         # 必填，至少定义一个 profile
 
 ## 4. 无 Node 容器版本锁：`.aiw/aiw-toolchain.env`
 
-由 `aiw init` 生成，配合同目录 `.aiw/bootstrap-aiw.sh` 使用。未填写合法 HTTPS 地址、64 位 SHA-256 或 `AIW_VERSION="dev"` 时，bootstrap 会在发起网络请求前直接报错退出。
+由 `aiw init` 生成，配合同目录 `.aiw/bootstrap-aiw.sh` 使用。示例中的 v1.0.0 需在对应制品正式发布后使用。未填写合法 HTTPS 地址、64 位 SHA-256 或 `AIW_VERSION="dev"` 时，bootstrap 会在发起网络请求前直接报错退出。
 
 ```bash
-AIW_VERSION="v0.3.0"
-AIW_ARTIFACT_BASE_URL="https://artifacts.example.com/aiw/v0.3.0"
+AIW_VERSION="v1.0.0"
+AIW_ARTIFACT_BASE_URL="https://artifacts.example.com/aiw/v1.0.0"
 AIW_SHA256_DARWIN_ARM64="<64-hex-sha256>"
 AIW_SHA256_DARWIN_AMD64="<64-hex-sha256>"
 AIW_SHA256_LINUX_ARM64="<64-hex-sha256>"

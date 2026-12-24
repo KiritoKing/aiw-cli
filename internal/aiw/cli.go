@@ -47,8 +47,10 @@ func ExitStatus(err error) (code int, report bool) {
 	switch {
 	case err == nil:
 		return 0, false
-	case errors.Is(err, errRulesDrift):
+	case errors.Is(err, errRulesDrift), errors.Is(err, errLintBlocked):
 		return 1, false
+	case errors.Is(err, errLintIncomplete):
+		return 2, false
 	case errors.As(err, &rulesErr):
 		return 2, true
 	default:
@@ -125,6 +127,16 @@ func newRootCommand(env commandEnv) *cobra.Command {
 	}))
 	jsonFlag(doctor)
 	root.AddCommand(doctor)
+	var lintOpts lintOptions
+	lint := leaf("lint", "Check Agent Repo safety and context hygiene", cobra.NoArgs, bind(func(r commandEnv, _ []string) error {
+		return r.lint(lintOpts)
+	}))
+	jsonFlag(lint)
+	lint.Flags().BoolVar(&lintOpts.fix, "fix", false, "repair only the AIW-managed AGENTS.md block")
+	lint.Flags().IntVar(&lintOpts.agentsTokens, "agents-max-tokens", 2000, "maximum o200k_base tokens in AGENTS.md")
+	lint.Flags().IntVar(&lintOpts.skillLines, "skill-max-lines", 40, "maximum lines in a SKILL.md entrypoint")
+	lint.Flags().IntVar(&lintOpts.skillTokens, "skill-max-tokens", 1000, "maximum o200k_base tokens in a SKILL.md entrypoint")
+	root.AddCommand(lint)
 	agents := commandGroup("agents", "Manage Agent Repo instructions")
 	agents.AddCommand(leaf("sync", "Update the managed AGENTS.md block", cobra.NoArgs, bind(func(r commandEnv, _ []string) error {
 		return r.syncAgents()

@@ -1,4 +1,0 @@
-interface:
-  display_name: "AIW Init"
-  short_description: "Set up Agent Repos and local Git stores"
-  default_prompt: "Use $aiw-init to set up an Agent Repo and register my existing business repositories."

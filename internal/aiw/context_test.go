@@ -198,7 +198,7 @@ func TestBundledSkillsFallbackAndConflict(t *testing.T) {
 	if err := testEnv().installSkills(root); err != nil {
 		t.Fatalf("identical install should be idempotent: %v", err)
 	}
-	conflict := filepath.Join(root, ".agents", "skills", "aiw-init", "SKILL.md")
+	conflict := filepath.Join(root, ".agents", "skills", "aiw", "SKILL.md")
 	if err := os.WriteFile(conflict, []byte("user edited"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -215,7 +215,7 @@ func TestNpxSkillInstallerArguments(t *testing.T) {
 	root, bin := t.TempDir(), t.TempDir()
 	for name, script := range map[string]string{
 		"node": "#!/bin/sh\nexit 0\n",
-		"npx":  "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$AIW_NPX_ARGS\"\n/bin/mkdir -p .agents/skills/aiw-init .agents/skills/aiw-reference\nprintf '%s\\n' 'AIW-GO-WORKTREE-V1' > .agents/skills/aiw-init/SKILL.md\nprintf '%s\\n' 'AIW-GO-WORKTREE-V1' > .agents/skills/aiw-reference/SKILL.md\n",
+		"npx":  "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$AIW_NPX_ARGS\"\n/bin/mkdir -p .agents/skills/aiw/references\nprintf '%s\\n' 'AIW-GO-WORKTREE-V1' > .agents/skills/aiw/SKILL.md\n/usr/bin/touch .agents/skills/aiw/references/init.md .agents/skills/aiw/references/reference.md .agents/skills/aiw/references/context.md\n",
 	} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0755); err != nil {
 			t.Fatal(err)
@@ -231,7 +231,7 @@ func TestNpxSkillInstallerArguments(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "--yes\nskills\nadd\nKiritoKing/aiw-cli\n--skill\naiw-init\n--skill\naiw-reference\n--agent\nuniversal\n--copy\n--yes\n"
+	want := "--yes\nskills\nadd\nKiritoKing/aiw-cli\n--skill\naiw\n--agent\nuniversal\n--copy\n--yes\n"
 	if string(got) != want {
 		t.Fatalf("unexpected npx arguments:\n%s", got)
 	}
@@ -260,9 +260,8 @@ func TestNpxRejectsOutdatedSkills(t *testing.T) {
 	root, bin := t.TempDir(), t.TempDir()
 	for name, script := range map[string]string{
 		"node": "#!/bin/sh\nexit 0\n",
-		"npx": "#!/bin/sh\n/bin/mkdir -p .agents/skills/aiw-init .agents/skills/aiw-reference\n" +
-			"printf '%s\\n' 'old workflow' > .agents/skills/aiw-init/SKILL.md\n" +
-			"printf '%s\\n' 'old workflow' > .agents/skills/aiw-reference/SKILL.md\n",
+		"npx": "#!/bin/sh\n/bin/mkdir -p .agents/skills/aiw/references\n" +
+			"printf '%s\\n' 'old workflow' > .agents/skills/aiw/SKILL.md\n",
 	} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0755); err != nil {
 			t.Fatal(err)

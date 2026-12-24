@@ -1,0 +1,4 @@
+interface:
+  display_name: "AIW"
+  short_description: "Manage Agent Repos, worktrees, and Change Context"
+  default_prompt: "Use $aiw to inspect and manage my Agent Repo workflow."

@@ -23,6 +23,16 @@
 | `aiw doctor [--json]` | 检查 AIW、writable `AIW_HOME`、Git、Node/npx，以及当前 Agent Repo 的配置、`/repos/` 忽略、托管 `AGENTS.md`、Context、bare store 与孤儿 Change。存在 `fail` 检查项时返回非零退出码 |
 | `aiw completion <zsh\|bash\|fish\|powershell>` | 生成对应 Shell 的动态补全脚本 |
 
+### Agent Repo 静态 lint
+
+`aiw lint [--json] [--fix] [--agents-max-tokens 2000] [--skill-max-lines 40] [--skill-max-tokens 1000]` 检查当前 Agent Repo，默认只读。使用内置 o200k_base，不执行脚本或网络请求。
+
+- P0: 疑似凭据、main/master/配置 base 的非空 Change 选择、AGENTS AIW 托管块漂移/超预算或全局托管槽位结构异常、嵌套 Skill、MCP 空凭据。
+- P1: AIW 版本锁缺失/落后、context.enabled 未开启、HANDOFF 与活跃 Context 并存、逐仓 metadata.psm/runtime 缺失、OpenViking 配置/源基线缺失、teardown/cleanup 裸 test、Skill 入口预算。
+- 扫描本地普通文件及未跟踪配置/上下文，排除 Git 内部、repos、node_modules、vendor、dist、build、.cache；不跟随软链。凭据检测基于确定性文本及 JSON/YAML 模式，二进制或压缩归档不解包，扫描结果不包含匹配文本。
+- JSON 输出 `{findings, fixed, p0, p1, incomplete, encoding, agentsTokens}`，每项包含 id、severity、path、message，支持修复时提供 fixable。退出码 0 为没有 P0（P1 允许通过），1 为 P0，2 为扫描或修复未完成。
+- 显式 `--fix` 只补齐/更新合法 AIW 托管块，保留用户规则、文件权限，验证修复后的预算并复核原文。存在其他 P0、扫描错误或 malformed marker 时保留原文。全局规则内容漂移由选定的规则生成工具检查。
+
 ### Shell Tab 补全配置
 
 补全会动态读取当前 `aiw.yaml`（仓库名与基线）、本机 Change 索引（分支名）、`rules/config.yaml`（Profile 与片段）及 Context 切片：
@@ -79,7 +89,7 @@ source <(aiw completion bash)
 
 | 命令 | 关键标志 | 说明 |
 | --- | --- | --- |
-| `aiw context enable` | `--skip-skills` | 开启 `context.enabled: true`、同步 `AGENTS.md` 并安装 `aiw-context` Skill |
+| `aiw context enable` | `--skip-skills` | 开启 `context.enabled: true`、同步 `AGENTS.md` 并安装统一 `aiw` Skill |
 | `aiw context init` | `--title`, `--goal`, `--stage`, `--focus` | 初始化或补齐 `.aiw/context/` 目录与派生视图 |
 | `aiw context brief` | `--live` | 读取 L0 路由卡（`--live` 附加选中业务仓实时 Git 分支/HEAD/dirty 状态） |
 | `aiw context handoff` | `--next <action>`, `--live` | 从活跃 v1 上下文向 stdout 导出只读 Markdown（或 `--json`）交接摘要，含目标、需求、各仓摘要、未解决事项、生效决策及 `report`/`pipeline`/`mr` 验证依据；`--live` 附加根仓与业务仓就绪/改动统计，不写回状态 |
@@ -101,7 +111,9 @@ source <(aiw completion bash)
 - `topic`: `--slug`, `--title`, `--summary`, `--body`, `--body-file`
 - `note`: `--ref`, `--summary`
 
-## 全局规则命令（`aiw rules`，独立运行）
+## 全局规则命令（`aiw rules`，冻结兼容）
+
+迁移使用 `sync-ai-context rules generate/check --source ... --profile ... -o ...` 和 `check --fix`；同一快照只使用一个写入者。旧命令持续兼容至双端验收且至少一个兼容版本后另批删除。
 
 | 命令 | 标志 | 说明 |
 | --- | --- | --- |

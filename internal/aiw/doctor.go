@@ -165,9 +165,13 @@ func (r commandEnv) checkContext(report *DoctorReport, root string, cfg ProjectC
 	} else {
 		report.add("context-rules", "pass", "AGENTS.md contains Change Context rules")
 	}
-	skillPath := filepath.Join(root, ".agents", "skills", "aiw-context", "SKILL.md")
+	skillPath := filepath.Join(root, ".agents", "skills", "aiw", "SKILL.md")
+	if _, err := os.Lstat(skillPath); os.IsNotExist(err) {
+		// Existing Agent Repos may still use the pre-v1.0 context skill.
+		skillPath = filepath.Join(root, ".agents", "skills", "aiw-context", "SKILL.md")
+	}
 	if info, statErr := os.Lstat(skillPath); statErr != nil || !info.Mode().IsRegular() {
-		report.add("context-skill", "fail", "aiw-context skill is missing; run aiw context enable")
+		report.add("context-skill", "fail", "aiw skill is missing; run aiw context enable")
 	} else {
 		report.add("context-skill", "pass", skillPath)
 	}
