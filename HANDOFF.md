@@ -1,30 +1,22 @@
 # AIW Handoff
 
-2026-12-21 · 开源产品化规范与 `@chlrc/aiw` npm/npx 原生分发（已同步 `origin/master` 含 `context handoff`）
+2026-12-24 · v1.0.0 unified Skill, lint and session archive integration (#5 into #6)
 
-## 已实现
+## Scope
 
-- **开源产品化与双友好文档体系**：确立「跨仓工作流的 AI 上下文一站式解决方案」定位，围绕多仓工作流组织、Agent Repo 组织与全局规则维护（Segments → Compose → Link）重构文档。设计记录见 [OSS & npm Distribution](docs/2026-12-01-oss-and-npm-distribution.md)。
-  - 根目录新增 `LICENSE`（MIT）、`README.en.md`、`CONTRIBUTING.md`、`CHANGELOG.md`、`SECURITY.md`、`llms.txt`，并重写 `README.md` 与 `.github/ISSUE_TEMPLATE/`、`.github/PULL_REQUEST_TEMPLATE.md`。
-  - `docs/` 下新增总索引 `docs/README.md`、5 篇专题指南（`docs/guides/quickstart.md`、`multi-repo-workflow.md`、`agent-repo.md`、`global-rules.md`、`ai-integration.md`）与 2 篇参考手册（`docs/reference/cli.md`、`configuration.md`），同步更新 `docs/development.md` 与 `AGENTS.md`，并完整补齐 PR #3 新增的 `aiw context handoff` 文档覆盖。
-- **npm / npx 原生二进制分发（`optionalDependencies` 模式）**：
-  - 新增 `npm/aiw/`（`@chlrc/aiw` 零 `postinstall` 启动器、`lib/resolve.js`、`bin/aiw` 与 `test/resolve.test.mjs`），通过 `optionalDependencies` 绑定 4 个平台静态二进制子包（`@chlrc/aiw-darwin-arm64`、`@chlrc/aiw-darwin-x64`、`@chlrc/aiw-linux-arm64`、`@chlrc/aiw-linux-x64`）。
-  - 新增 `scripts/package-npm.mjs`（消费 `dist/aiw-*` 暂存并打包全部 5 个包）与 `scripts/publish-npm.mjs`（按「先 4 个平台子包，后主包」顺序发布，支持 `--dry-run`、`--tag`、`--registry`、`--provenance`、`--ignore-existing`）。
-  - 升级 `.github/workflows/ci.yml`：PR/`master` 自动执行 npm 单测、打包与 `--ignore-scripts --offline` 本地 tarball 安装冒烟测试；`v*` tag 在 GitHub Release 之后执行 `publish-npm`（需配置仓库 Secret `NPM_TOKEN`）。
+- Preserve both PR histories through a normal merge. The single `aiw` Skill includes on-demand `references/archive-session.md`, with ADR and milestone recording, successful `context check` (`status: ok`) and reversible Harness session archive. Context remains opt-in, and Change-level ZIP archival is separate. See [integration design](docs/2026-12-24-archive-session-unified.md) and [migration guide](docs/guides/agent-repo.md#v100-skill-迁移).
+- The old independent Skill directories and existing Context v1 data remain compatible and are preserved during migration. Doctor warns about a missing archive reference, and the community installer checks that all four references are present. The bundled fallback preserves custom files.
+- Offline `aiw lint` remains P0/P1 and read-only by default. Its credential scanner accepts environment references while retaining literal and signature detection; `--fix` is limited to the managed AGENTS block.
+- `aiw rules` remains compatibility-frozen. Main and platform npm packages are pinned to 1.0.0; the tag-gated release mechanism is unchanged.
 
-## 已验证
+## Local verification
 
-- 已变基至 `origin/master`（`52d7576`，包含 PR #3 `aiw context handoff`）。
-- `go test -race -timeout 5m ./...`（106.9s）与 `go vet ./...` 全部通过。
-- `node --test npm/aiw/test/*.test.mjs` 9/9 通过（平台映射、错误诊断、`AIW_BINARY_PATH` 覆盖、退出码 0/1/2 与 `SIGTERM` 转发）。
-- `AIW_VERSION=v0.3.0 scripts/build-release.sh` + `node scripts/package-npm.mjs --version v0.3.0 --pack` + `node scripts/publish-npm.mjs --dry-run` 通过；确认 4 个平台包先于 `@chlrc/aiw` 主包发布且包体仅含最小发布文件。
-- 本机 macOS arm64 临时目录执行 `npm install --ignore-scripts --offline` 安装打包生成的 `chlrc-aiw-darwin-arm64-0.3.0.tgz` 与 `chlrc-aiw-0.3.0.tgz`，验证 `./node_modules/.bin/aiw version`（`v0.3.0`）、`--help`、`context handoff --help`、`doctor --json` 及 `rules check` 退出码 `2` 透传均通过。
-- YAML 语法校验（`.github/workflows/ci.yml` 与 3 个 Issue 模板）与 18 篇文档共 95 条相对链接校验全部通过；`git diff --check` 无异常；临时构建目录 `dist/` 已清理。
+- `go test ./...` PASS (434.659s with system Git; final tree rerun 172.521s with Command Line Tools Git). `go test -race -timeout 5m ./...` initially timed out in a lifecycle Git subprocess at the suite's 5-minute limit; rerun with Command Line Tools Git on PATH and `AIW_GIT` PASS (206.213s). `go vet ./...` PASS.
+- Node wrapper tests PASS 9/9. `AIW_VERSION=v1.0.0 scripts/build-release.sh` PASS for four targets; five npm tarballs, exact optional dependencies, zero install hooks, dry-run publish and native macOS arm64 offline `--ignore-scripts` installation/version/help PASS.
+- Historical fixture files verified byte-for-byte against `1dd88aa1158dcd688821041d6f26dad3e5836c65`, the parent of PR #5. Automated migration covers bundled and community-fallback installation, repeated enable, original Skill bytes, active Context, user rules, doctor warn-to-pass, and `status: ok`. The actual old binary built from that commit also initialized a legacy project and migrated successfully with the new binary. New default/opt-in projects, literal credential rejection and environment-reference lint fix PASS.
+- Relative documentation links and staged diff checks PASS. No live Harness session archive was invoked in testing.
 
-## 后续与未验证项
+## Remaining validation at commit time
 
-- **未在远端执行**：尚未向 npmjs.org 实际发布 `@chlrc/aiw` 及 4 个平台子包，也未在远端执行首次 `npx -y @chlrc/aiw@<ver>` 拉取验证。
-- **下一步**：
-  1. 确认本 PR 的 GitHub Actions `verify` 检查全绿后合入 `master`。
-  2. 在 GitHub 仓库 Settings → Secrets 中配置具备 `@chlrc` scope 发布权限的 `NPM_TOKEN`（Granular Access Token）。
-  3. 打新版本 tag（如 `v0.4.0`，同步更新 `npm/aiw/package.json` 版本号与 `CHANGELOG.md`）推送触发 GitHub Release + npm 自动发布，或在本机登录后执行 `AIW_VERSION=v0.4.0 scripts/build-release.sh && node scripts/package-npm.mjs --version v0.4.0 && node scripts/publish-npm.mjs`。
+- PR #6 latest-head CI and merge to `master`, then verify ancestry of the original #5 and #6 heads on the default branch. Linux x64 package smoke is covered by PR CI; native Linux arm64/Darwin x64 execution and registry installation are pending.
+- Release is a separate, tag-gated operation. No tag or actual npm publication is included in this delivery.

@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -94,8 +95,14 @@ func TestChangeContextOptInAndSkill(t *testing.T) {
 	if bytes.Contains(config, []byte("context:")) || bytes.Contains(agents, []byte("aiw context brief")) {
 		t.Fatal("default init enabled context")
 	}
-	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw-context")); !os.IsNotExist(err) {
-		t.Fatalf("default init installed context skill: %v", err)
+	for _, name := range []string{"aiw-init", "aiw-reference", "aiw-context", "aiw-archive-session"} {
+		if _, err := os.Stat(filepath.Join(root, ".agents/skills", name)); !os.IsNotExist(err) {
+			t.Fatalf("default init installed legacy skill %s: %v", name, err)
+		}
+	}
+	archiveReference := ".agents/skills/aiw/references/archive-session.md"
+	if !bytes.Contains(readContextFixture(t, root, archiveReference), []byte("JSON `status` is `ok`")) {
+		t.Fatal("default unified skill missing archive protocol or correct gate")
 	}
 	for _, args := range [][]string{
 		{"init"}, {"brief"}, {"recall", "--archives"}, {"record", "note", "--summary", "note"},
@@ -118,10 +125,11 @@ func TestChangeContextOptInAndSkill(t *testing.T) {
 		t.Fatalf("enable failed to preserve config: %s", updated)
 	}
 	if !bytes.HasPrefix(readContextFixture(t, root, "AGENTS.md"), []byte("Team guideline.")) ||
-		!bytes.Contains(readContextFixture(t, root, "AGENTS.md"), []byte("aiw context brief")) {
+		!bytes.Contains(readContextFixture(t, root, "AGENTS.md"), []byte("aiw context brief")) ||
+		!bytes.Contains(readContextFixture(t, root, "AGENTS.md"), []byte("archive-session reference")) {
 		t.Fatal("managed instructions lost user content or context rule")
 	}
-	skill := readContextFixture(t, root, ".agents/skills/aiw-context/SKILL.md")
+	skill := readContextFixture(t, root, ".agents/skills/aiw/SKILL.md")
 	if !bytes.Contains(skill, []byte(skillCompatibilityMarker)) {
 		t.Fatal("context skill missing compatibility marker")
 	}
@@ -129,13 +137,91 @@ func TestChangeContextOptInAndSkill(t *testing.T) {
 	if !bytes.Equal(updated, readContextFixture(t, root, "aiw.yaml")) {
 		t.Fatal("repeated enable changed config")
 	}
-	skillPath := ".agents/skills/aiw-context/SKILL.md"
+	skillPath := ".agents/skills/aiw/SKILL.md"
 	writeContextFixture(t, root, skillPath, "user-managed skill\n")
 	contextCLIFails(t, root, "conflict", "context", "enable")
 	if string(readContextFixture(t, root, skillPath)) != "user-managed skill\n" {
 		t.Fatal("enable overwrote a conflicting skill")
 	}
 	contextCLI(t, root, "context", "enable", "--skip-skills")
+}
+
+func TestArchiveSessionLegacySkillMigration(t *testing.T) {
+	for _, mode := range []string{"bundled", "community-fallback"} {
+		t.Run(mode, func(t *testing.T) {
+			root := contextProjectFixture(t, "--with-context", "--skip-skills")
+			legacy := os.DirFS("testdata/legacy-skills")
+			originals := map[string][]byte{}
+			if err := fs.WalkDir(legacy, ".", func(path string, entry fs.DirEntry, err error) error {
+				if err != nil || entry.IsDir() || path == "README.md" {
+					return err
+				}
+				raw, err := fs.ReadFile(legacy, path)
+				if err != nil {
+					return err
+				}
+				rel := filepath.Join(".agents", "skills", filepath.FromSlash(strings.TrimSuffix(path, ".snapshot")))
+				writeContextFixture(t, root, rel, string(raw))
+				originals[rel] = raw
+				return nil
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if len(originals) != 5 {
+				t.Fatal("incomplete historical skill snapshot")
+			}
+			contextCLI(t, root, "context", "init", "--title", "Legacy project")
+			contextCLI(t, root, "context", "record", "note", "--summary", "Previous session")
+			originalState := readContextFixture(t, root, ".aiw/context/state.json")
+			originalTimeline := readContextFixture(t, root, ".aiw/context/timeline.jsonl")
+			config := readContextFixture(t, root, "aiw.yaml")
+			writeContextFixture(t, root, "AGENTS.md", "Team guideline.\n\n"+string(readContextFixture(t, root, "AGENTS.md")))
+			assertArchiveDoctor := func(want string) {
+				t.Helper()
+				report := decodeContextResult[DoctorReport](t, contextCLI(t, root, "doctor", "--json"))
+				if !report.OK {
+					t.Fatalf("doctor failed: %+v", report)
+				}
+				for _, check := range report.Checks {
+					if check.Name == "context-archive-session-skill" && check.Status == want {
+						return
+					}
+				}
+				t.Fatalf("expected archive check %s: %+v", want, report.Checks)
+			}
+			assertArchiveDoctor("warn")
+			if mode == "community-fallback" {
+				bin := t.TempDir()
+				for _, name := range []string{"node", "npx"} {
+					if err := os.WriteFile(filepath.Join(bin, name), []byte("#!/bin/sh\nexit 67\n"), 0755); err != nil {
+						t.Fatal(err)
+					}
+				}
+				t.Setenv("PATH", bin)
+			}
+			contextCLI(t, root, "context", "enable")
+			contextCLI(t, root, "context", "enable")
+			assertArchiveDoctor("pass")
+			if !matchesBundledSkill(root, "aiw") {
+				t.Fatal("migration did not install the complete unified skill")
+			}
+			for rel, original := range originals {
+				if !bytes.Equal(original, readContextFixture(t, root, rel)) {
+					t.Fatalf("legacy skill changed: %s", rel)
+				}
+			}
+			if !bytes.Equal(originalState, readContextFixture(t, root, ".aiw/context/state.json")) ||
+				!bytes.Equal(originalTimeline, readContextFixture(t, root, ".aiw/context/timeline.jsonl")) ||
+				!bytes.Equal(config, readContextFixture(t, root, "aiw.yaml")) ||
+				!bytes.HasPrefix(readContextFixture(t, root, "AGENTS.md"), []byte("Team guideline.\n\n")) {
+				t.Fatal("migration modified existing project or context data")
+			}
+			check := decodeContextResult[contextCheck](t, contextCLI(t, root, "context", "check", "--json"))
+			if check.Status != "ok" {
+				t.Fatalf("unexpected archive gate status: %+v", check)
+			}
+		})
+	}
 }
 
 func TestChangeContextConfig(t *testing.T) {
@@ -177,7 +263,7 @@ func TestChangeContextConfig(t *testing.T) {
 
 func TestChangeContextRecordRecallAndCheck(t *testing.T) {
 	root := contextProjectFixture(t, "--with-context")
-	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw-context/SKILL.md")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, ".agents/skills/aiw/SKILL.md")); err != nil {
 		t.Fatal(err)
 	}
 	contextCLI(t, root, "context", "init", "--title", "Context delivery", "--goal", "Coordinate teams", "--stage", "integration")
@@ -265,7 +351,7 @@ func TestChangeContextRecordRecallAndCheck(t *testing.T) {
 	contextCLIFails(t, root, "supersedes cycle", "context", "record", "decision", "--id", "DEC-001", "--supersedes", "DEC-002")
 	contextCLIFails(t, root, "requires --archive", "context", "recall", "--file", "state.json")
 	doctor, _ := runChangeContextCLI(root, "doctor", "--json")
-	for _, part := range []string{"context-rules", "context-skill", "context-store", "o200k_base"} {
+	for _, part := range []string{"context-rules", "context-skill", "context-archive-session-skill", "context-store", "o200k_base"} {
 		if !strings.Contains(doctor, part) {
 			t.Fatalf("doctor missed %q: %s", part, doctor)
 		}
@@ -509,8 +595,8 @@ func TestChangeContextOptInInstallerOfflineFallback(t *testing.T) {
 	t.Setenv("PATH", fakeBin)
 	contextCLI(t, root, "context", "enable", "--json")
 	contextCLI(t, root, "context", "enable", "--json")
-	if !bytes.Contains(readContextFixture(t, root, ".agents/skills/aiw-context/SKILL.md"), []byte(skillCompatibilityMarker)) {
-		t.Fatal("offline opt-in did not install the bundled skill")
+	if !matchesBundledSkill(root, "aiw") {
+		t.Fatal("offline opt-in did not install the complete bundled skill")
 	}
 }
 

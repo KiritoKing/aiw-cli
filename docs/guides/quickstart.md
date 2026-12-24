@@ -11,7 +11,7 @@
 ## 第一步：安装或直接运行 AIW
 
 ```bash
-# 推荐：全局安装（也可直接用 npx -y @chlrc/aiw@0.3.0 <cmd> 免安装运行）
+# 推荐：全局安装（也可直接用 npx -y @chlrc/aiw@1.0.0 <cmd> 免安装运行）
 npm install -g @chlrc/aiw
 
 # 验证版本与环境健康
@@ -19,7 +19,7 @@ aiw version
 aiw doctor
 ```
 
-> 团队 Agent Repo 中推荐通过 `npm install --save-dev --save-exact @chlrc/aiw@0.3.0` 将版本写入 `package.json` 与 lockfile，成员和 CI 统一通过 `npx aiw` 调用同一版本。
+> 团队 Agent Repo 中推荐通过 `npm install --save-dev --save-exact @chlrc/aiw@1.0.0` 将版本写入 `package.json` 与 lockfile，成员和 CI 统一通过 `npx aiw` 调用同一版本。
 
 ## 第二步：初始化一个业务域 Agent Repo
 
@@ -34,7 +34,7 @@ cd ~/agent-repos/account-stack
 - `aiw.yaml`：固定业务仓全集配置
 - `AGENTS.md`：包含 `<!-- aiw:start -->` / `<!-- aiw:end -->` 托管区块（多仓 Git 规则与上下文规则）
 - `.gitignore`：加入 `/repos/` 忽略规则
-- `.agents/skills/`：安装 `aiw-init`、`aiw-reference`（以及 `--with-context` 时的 `aiw-context`）
+- `.agents/skills/`：安装统一的 `aiw` Skill，Context 仍按配置启用
 - `.aiw/aiw-toolchain.env` 与 `.aiw/bootstrap-aiw.sh`：无 Node 容器可用的 SHA-256 锁脚本
 - `aiw.code-workspace`：自动生成的 VS Code 多仓工作区（通过本机 `info/exclude` 忽略）
 

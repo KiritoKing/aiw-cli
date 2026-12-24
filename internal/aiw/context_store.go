@@ -395,14 +395,23 @@ var contextSecretPatterns = []struct {
 	{"PAT", regexp.MustCompile(`\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|glpat-[A-Za-z0-9_-]{16,})\b`)},
 	{"API key", regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{20,}\b`)},
 	{"AWS key", regexp.MustCompile(`\b(?:AKIA|ASIA)[A-Z0-9]{16}\b`)},
-	{"inline credential", regexp.MustCompile(`(?i)\b(?:cookie|password|authorization|session_id|x-jwt-token|secret_key|access_token)["']?[ \t]*[:=][ \t]*["']?[^\s"'` + "`" + `<>{}\[\]]{12,}`)},
 }
+
+var contextInlineCredential = regexp.MustCompile(`(?i)\b(?:cookie|password|authorization|session_id|x-jwt-token|secret_key|access_token)["']?[ \t]*[:=][ \t]*["']?([^\s"'` + "`" + `<>{}\[\]]{12,})`)
+var environmentReference = regexp.MustCompile(`^\$[A-Za-z_][A-Za-z0-9_]*$`)
 
 func contextSecretKinds(text string) []string {
 	var hits []string
 	for _, entry := range contextSecretPatterns {
 		if entry.pattern.MatchString(text) {
 			hits = append(hits, entry.kind)
+		}
+	}
+	for _, match := range contextInlineCredential.FindAllStringSubmatch(text, -1) {
+		// Signature checks above still detect recognizable secrets anywhere.
+		if !environmentReference.MatchString(match[1]) {
+			hits = append(hits, "inline credential")
+			break
 		}
 	}
 	return hits

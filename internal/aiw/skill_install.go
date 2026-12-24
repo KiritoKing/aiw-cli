@@ -7,33 +7,25 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	aiwskills "github.com/KiritoKing/aiw-cli/skills"
 )
 
-var aiwSkillNames = []string{"aiw-init", "aiw-reference"}
-var aiwContextSkillNames = []string{"aiw-init", "aiw-reference", "aiw-context"}
+var aiwSkillNames = []string{"aiw"}
 
 const skillCompatibilityMarker = "AIW-GO-WORKTREE-V1"
 
 func (r commandEnv) installSkills(root string) error {
-	return r.installSkillsNamed(root, aiwSkillNames)
+	return r.installProjectSkills(root, false)
 }
 
 func (r commandEnv) installContextSkill(root string) error {
-	return r.installSkillsNamed(root, []string{"aiw-context"})
+	return r.installProjectSkills(root, true)
 }
 
-func (r commandEnv) installProjectSkills(root string, withContext bool) error {
-	if withContext {
-		return r.installSkillsNamed(root, aiwContextSkillNames)
-	}
-	return r.installSkills(root)
-}
-
-func (r commandEnv) installSkillsNamed(root string, names []string) error {
+func (r commandEnv) installProjectSkills(root string, optIn bool) error {
+	names := aiwSkillNames
 	if err := checkSkillParents(root); err != nil {
 		return err
 	}
@@ -43,7 +35,6 @@ func (r commandEnv) installSkillsNamed(root string, names []string) error {
 		fmt.Fprintln(r.ErrOut, "Node or npx unavailable; installing bundled AIW skills")
 		return installBundledSkillsNamed(root, names)
 	}
-	optIn := slices.Contains(names, "aiw-context")
 	var pending []string
 	for _, name := range names {
 		path := filepath.Join(root, ".agents", "skills", name)
@@ -94,26 +85,43 @@ func (r commandEnv) installSkillsNamed(root string, names []string) error {
 		if !bytes.Contains(data, []byte(skillCompatibilityMarker)) {
 			return fmt.Errorf("npx installed an outdated %s; publish the Go-worktree AIW skills before using the public source, or use --skip-skills and your own installer", name)
 		}
+		for _, reference := range []string{"init.md", "reference.md", "context.md", "archive-session.md"} {
+			rel := filepath.Join(".agents", "skills", name, "references", reference)
+			path, err := contextSafePath(root, rel)
+			if err != nil {
+				return err
+			}
+			if _, err := readContextRegular(path); err != nil {
+				return fmt.Errorf("npx completed without a regular %s", rel)
+			}
+		}
 	}
 	return nil
 }
 
 func matchesBundledSkill(root, name string) bool {
-	rel := filepath.Join(".agents", "skills", name, "SKILL.md")
-	path, err := contextSafePath(root, rel)
-	if err != nil {
-		return false
-	}
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() {
-		return false
-	}
-	current, err := os.ReadFile(path)
-	if err != nil {
-		return false
-	}
-	bundled, err := fs.ReadFile(aiwskills.Files, name+"/SKILL.md")
-	return err == nil && bytes.Equal(current, bundled)
+	err := fs.WalkDir(aiwskills.Files, name, func(source string, entry fs.DirEntry, walkErr error) error {
+		if walkErr != nil || entry.IsDir() {
+			return walkErr
+		}
+		path, err := contextSafePath(root, filepath.Join(".agents", "skills", filepath.FromSlash(source)))
+		if err != nil {
+			return err
+		}
+		current, err := readContextRegular(path)
+		if err != nil {
+			return err
+		}
+		bundled, err := fs.ReadFile(aiwskills.Files, source)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(current, bundled) {
+			return fmt.Errorf("skill content conflict: %s", source)
+		}
+		return nil
+	})
+	return err == nil
 }
 
 func checkSkillParents(root string) error {

@@ -44,7 +44,7 @@ func newContextCommand(runEnv func(*cobra.Command) (commandEnv, error)) *cobra.C
 	var skipSkills bool
 	enable := leaf("enable", "Enable Change context and synchronize project instructions", cobra.NoArgs,
 		bind(func(s contextStore, _ *cobra.Command, _ []string) error { return s.enable(skipSkills) }))
-	enable.Flags().BoolVar(&skipSkills, "skip-skills", false, "skip installing the aiw-context skill")
+	enable.Flags().BoolVar(&skipSkills, "skip-skills", false, "skip installing the aiw skill")
 	group.AddCommand(enable)
 
 	initFields := []string{"title", "goal", "stage", "focus"}

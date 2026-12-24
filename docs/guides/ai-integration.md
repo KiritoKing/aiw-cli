@@ -102,15 +102,9 @@ AIW 与上层控制面遵循严格的边界分工：
 
 ## 4. 内置 Agent Skills
 
-AIW 随源码与 Go 二进制内置三份符合 Agent Skills 规范的指令文件（位于 [`skills/`](../../skills/)）：
+AIW 随源码与 Go 二进制内置唯一入口 [aiw](../../skills/aiw/SKILL.md)，按任务读取 [初始化](../../skills/aiw/references/init.md)、[跨仓 Change](../../skills/aiw/references/reference.md)、[Change Context](../../skills/aiw/references/context.md) 和 [单会话归档](../../skills/aiw/references/archive-session.md) reference。入口包含兼容标记 `<!-- AIW-GO-WORKTREE-V1 -->`，Context 仍由 `context.enabled` 启用。
 
-| Skill | 适用时机 | 关键职责 |
-| --- | --- | --- |
-| [`aiw-init`](../../skills/aiw-init/SKILL.md) | 初始化 Agent Repo 与登记业务仓 | 引导 `aiw init`、配置 `aiw.yaml`、`repo scan/register` 与基线同步 |
-| [`aiw-reference`](../../skills/aiw-reference/SKILL.md) | 日常跨仓需求开发与关闭 | 引导选仓、`materialize`、`status --json` 门禁、分仓交付、故障恢复与 `change close` |
-| [`aiw-context`](../../skills/aiw-context/SKILL.md) | 启用 `context.enabled: true` 时 | 引导会话启动读 L0、按需 `recall`、无感记录决策/进展、只读 `handoff` 交接导出、default-deny 反哺与 `archive` |
-
-三份 Skill 均包含 `<!-- AIW-GO-WORKTREE-V1 -->` 兼容标记，用于在通过社区 `npx skills add` 安装时核对版本一致性。
+已安装旧版 Skill 的 Agent Repo 由原安装器在授权后迁移，AIW 保留原有文件。默认安装使用社区 CLI；无 Node/npx 时使用内置副本。已启用 Context 的旧仓可用 `aiw context enable` 补装完整统一 Skill。现有仓执行 `aiw agents sync` 更新托管块，并用 `aiw lint --json` 检查。
 
 ## 5. 并发与锁语义
 

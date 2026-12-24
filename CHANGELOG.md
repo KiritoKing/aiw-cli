@@ -4,7 +4,18 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 待发布
+
+### Breaking changes
+
+- 新的 Skill 分发入口统一为 `aiw`。调用、安装和发现入口中的 `aiw-init`、`aiw-reference`、`aiw-context` 需要切换到新名称。原有安装文件和用户定制内容不会被自动删除或覆盖；迁移步骤见 [Agent Repo 指南](docs/guides/agent-repo.md#v100-skill-迁移)。
+- Agent Repo 的版本锁建议升级至 1.0.0；托管块可通过 `aiw agents sync` 或 `aiw lint --fix` 更新。Context v1 数据和已有 CLI 命令继续兼容。
+
 ### Added
+
+- 统一 Skill 增加单会话 ADR 与里程碑沉淀、Context 校验门禁及 Harness 可逆软归档 reference。
+- 新增零 LLM `aiw lint`、P0/P1 诊断及显式安全 `--fix`。
+- 全局规则命令 `aiw rules` 兼容冻结，迁移由 sync-ai-context 承接；同一快照只使用一个写入者。
 
 - **Change Context 只读交接导出（`aiw context handoff`）**：
   - 新增 `aiw context handoff [--next <action>] [--live] [--json]`，从同一份活跃 v1 上下文导出 Markdown 或 JSON 交接摘要，并复用 `change status` 汇总根仓与业务仓就绪/改动概况。

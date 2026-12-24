@@ -1,4 +1,6 @@
-# 全局规则维护（Segments → Compose → Link）
+# 全局规则维护（兼容冻结）
+
+新迁移使用 `sync-ai-context rules generate/check --source ... --profile ... -o ...`，检查支持 `--fix`。同一快照仅使用一个写入者。`aiw rules` 命令兼容冻结，双端验收且至少一个兼容版本后另行批准删除。以下保持原有 AIW 命令契约供迁移期间使用。
 
 当团队或个人同时使用多个 AI Coding Harness（如 Codex、Claude Code、Antigravity、Cursor 等），每个工具都有自己的全局指令文件（如 `~/.codex/AGENTS.md`、`~/.claude/CLAUDE.md`、`~/.gemini/GEMINI.md`）。如果手工拷贝维护，公共安全规范和执行习惯很快就会漂移，且容易在不经意间突破提示词 Token 预算。
 

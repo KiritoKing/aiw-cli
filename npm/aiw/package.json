@@ -1,6 +1,6 @@
 {
   "name": "@chlrc/aiw",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "One-stop AI context and multi-repo Git worktree workflow CLI for Agent Repos, Change Context, and modular global rules.",
   "license": "MIT",
   "keywords": [
@@ -42,10 +42,10 @@
     "x64"
   ],
   "optionalDependencies": {
-    "@chlrc/aiw-darwin-arm64": "0.3.0",
-    "@chlrc/aiw-darwin-x64": "0.3.0",
-    "@chlrc/aiw-linux-arm64": "0.3.0",
-    "@chlrc/aiw-linux-x64": "0.3.0"
+    "@chlrc/aiw-darwin-arm64": "1.0.0",
+    "@chlrc/aiw-darwin-x64": "1.0.0",
+    "@chlrc/aiw-linux-arm64": "1.0.0",
+    "@chlrc/aiw-linux-x64": "1.0.0"
   },
   "engines": {
     "node": ">=18"

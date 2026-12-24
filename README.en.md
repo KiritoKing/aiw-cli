@@ -28,13 +28,13 @@ Prebuilt static binaries are available for **macOS (`arm64`, `x64`)** and **Linu
 
 ```bash
 # Run directly with an exact version
-npx -y @chlrc/aiw@0.3.0 --help
+npx -y @chlrc/aiw@1.0.0 --help
 
 # Install globally
 npm install -g @chlrc/aiw
 
 # Pin exact version in your Agent Repo or project package.json
-npm install --save-dev --save-exact @chlrc/aiw@0.3.0
+npm install --save-dev --save-exact @chlrc/aiw@1.0.0
 npx aiw version
 ```
 
@@ -59,7 +59,7 @@ aiw change select --repo web --repo api
 aiw change materialize
 aiw change status --json
 
-# Standalone modular global rules sync
+# Standalone modular global rules sync (compatibility mode)
 aiw -C ~/rule-repo rules check --profile codex -o rules/generated/codex/AGENTS.md --fix
 ```
 
@@ -77,3 +77,7 @@ aiw -C ~/rule-repo rules check --profile codex -o rules/generated/codex/AGENTS.m
 ## Contributing & License
 
 See [CONTRIBUTING.md](./CONTRIBUTING.md), [SECURITY.md](./SECURITY.md), and [CHANGELOG.md](./CHANGELOG.md). Licensed under the [MIT License](./LICENSE).
+
+## Agent Repo hygiene
+
+Run `aiw lint --json` for an offline, read-only check; P0 findings block, P1 findings advise. Explicit `--fix` only repairs the AIW-owned AGENTS.md block. The unified [aiw skill](skills/aiw/SKILL.md) loads references on demand; Context remains opt-in. Its [session archive reference](skills/aiw/references/archive-session.md) guides ADR capture, context verification and reversible harness session archival. For migrated global rules use `sync-ai-context rules generate/check --source ... --profile ... -o ...` (check supports `--fix`). Select one writer per snapshot. The old `aiw rules` CLI is frozen until dual-end acceptance and at least one compatibility release, then removal requires separate approval. v1.0.0 install examples apply after publication. The Skill distribution names aiw-init, aiw-reference and aiw-context are replaced by aiw. Existing installed files are preserved; migrate references and installer arguments as described in the [v1.0.0 migration guide](docs/guides/agent-repo.md#v100-skill-迁移).

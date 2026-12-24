@@ -45,11 +45,13 @@ AIW 是一个面向多仓库研发与 AI Coding Agent 的轻量级 Go CLI（同�
 
 - **按业务语义聚合仓库**：以业务域（如 `account-stack`、`checkout-domain`）为单元建立持久的 Agent Repo，通过 `metadata` 记录各仓职责与标签，新需求到来时 Agent 可依据上下文灵活挑选关联业务仓。
 - **统一承载业务通用能力**：集中管理托管跨仓协作规范（`AGENTS.md`）、团队业务 Skills（`.agents/skills/`）与常青业务文档（`docs/`）。
-- **渐进式 Change Context（可选）**：通过 `aiw context` 在同一 Change worktree 内跨会话、跨 Harness 沉淀需求、决策、外部资产、阻塞项与分仓切片；支持只读交接摘要导出（`aiw context handoff`）、离线 `o200k_base` Token 预算检查、凭据扫描、严格反哺筛选与不可变 ZIP 归档。
+- **渐进式 Change Context（可选）**：通过 `aiw context` 在同一 Change worktree 内跨会话、跨 Harness 沉淀需求、决策、外部资产、阻塞项与分仓切片；支持只读交接摘要导出（`aiw context handoff`）、离线 `o200k_base` Token 预算检查、凭据扫描、严格反哺筛选与不可变 ZIP 归档。统一 Skill 支持[单会话 ADR 沉淀与 Harness 软归档](./skills/aiw/references/archive-session.md)，通过 Context 校验后执行。
 
 > 详细说明见 [Agent Repo 与 Change Context 指南](./docs/guides/agent-repo.md)。
 
-### 3. 全局规则维护（Segments → Compose → Link）
+### 3. 全局规则维护（兼容冻结）
+
+新迁移的规则快照使用 `sync-ai-context rules generate/check --source ... --profile ... -o ...`，检查支持 `--fix`。同一快照仅选定一个生成器；`aiw rules` 保持兼容至双端验收且至少一个兼容版本后，另行批准删除。
 
 - **Segments**：将跨仓有效的全局规则拆分为 `sections/<id>.md` 片段，放入独立规则仓进行中心化 Git 版本管理。
 - **Compose**：在 `rules/config.yaml` 中按 Harness 定义 `profiles`，使用 `aiw rules generate` / `check` 组装快照并离线核算精确 Token 预算（`o200k_base` / `cl100k_base`）。
@@ -61,6 +63,8 @@ AIW 是一个面向多仓库研发与 AI Coding Agent 的轻量级 Go CLI（同�
 
 ## 快速安装与版本锁定
 
+v1.0.0 为本次待发布版本，以下精确锁版示例在 npm 包或 Release 正式发布后使用。Skill 入口名称有 breaking change，已有项目见 [v1.0.0 Skill 迁移](./docs/guides/agent-repo.md#v100-skill-迁移)。
+
 支持 **macOS（arm64 / x64）** 与 **Linux（arm64 / x64，静态二进制兼容 glibc 与 musl）**。运行时依赖系统 `git`。
 
 ### 方式一：npm / npx（推荐，轻松锁版本）
@@ -69,13 +73,13 @@ AIW 是一个面向多仓库研发与 AI Coding Agent 的轻量级 Go CLI（同�
 
 ```bash
 # 1. 零安装直接运行（可锁定精确版本）
-npx -y @chlrc/aiw@0.3.0 --help
+npx -y @chlrc/aiw@1.0.0 --help
 
 # 2. 全局安装
 npm install -g @chlrc/aiw
 
 # 3. 项目级锁定版本（推荐在 Agent Repo 或团队工作区使用）
-npm install --save-dev --save-exact @chlrc/aiw@0.3.0
+npm install --save-dev --save-exact @chlrc/aiw@1.0.0
 npx aiw version
 ```
 
@@ -143,6 +147,15 @@ aiw -C ~/rule-repo rules check --profile codex -o rules/generated/codex/AGENTS.m
 
 ---
 
+## Agent Repo 静态体检
+
+```bash
+aiw lint --json
+aiw lint --json --fix
+```
+
+默认只读、离线、零 LLM。P0 阻断疑似凭据、主分支残留 Change 选择、AGENTS 托管块漂移和超预算、嵌套 Skill、MCP 空凭据。P1 报告上下文与版本锁等治理建议。显式 `--fix` 只更新合法的 AIW 托管块，其余问题保持待处理。详见 [lint 契约](./docs/reference/cli.md#agent-repo-静态-lint)。
+
 ## 文档导航
 
 ### 面向人类使用者
@@ -157,7 +170,7 @@ aiw -C ~/rule-repo rules check --profile codex -o rules/generated/codex/AGENTS.m
 ### 面向 AI 开发者与 Agent Harness
 
 - [`llms.txt`](./llms.txt) — 面向 LLM / Agent 的一跳机器可读项目索引
-- [AI 与控制面集成指南](./docs/guides/ai-integration.md) — JSON 契约、非交互模式、内置 Skills（`aiw-init` / `aiw-reference` / `aiw-context`）与控制面钩子
+- [AI 与控制面集成指南](./docs/guides/ai-integration.md) — JSON 契约、非交互模式、内置 Skill（`aiw`）与控制面钩子
 - [`AGENTS.md`](./AGENTS.md) — 在本仓库内开发 AIW 时需遵循的架构与验证规范
 - [开发上下文 (`docs/development.md`)](./docs/development.md) — 现行架构细节、重大变更事前文档与交接规范
 
