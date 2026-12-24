@@ -13,6 +13,7 @@
 
 ### Added
 
+- 统一 Skill 增加单会话 ADR 与里程碑沉淀、Context 校验门禁及 Harness 可逆软归档 reference。
 - 新增零 LLM `aiw lint`、P0/P1 诊断及显式安全 `--fix`。
 - 全局规则命令 `aiw rules` 兼容冻结，迁移由 sync-ai-context 承接；同一快照只使用一个写入者。
 

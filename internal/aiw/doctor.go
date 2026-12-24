@@ -175,6 +175,15 @@ func (r commandEnv) checkContext(report *DoctorReport, root string, cfg ProjectC
 	} else {
 		report.add("context-skill", "pass", skillPath)
 	}
+	archiveSessionPath, archiveErr := contextSafePath(root, filepath.Join(".agents", "skills", "aiw", "references", "archive-session.md"))
+	if archiveErr == nil {
+		_, archiveErr = readContextRegular(archiveSessionPath)
+	}
+	if archiveErr != nil {
+		report.add("context-archive-session-skill", "warn", "aiw archive-session reference is missing or unreadable; run aiw context enable or update the aiw skill with your installer")
+	} else {
+		report.add("context-archive-session-skill", "pass", archiveSessionPath)
+	}
 	contextDir, err := contextSafePath(root, filepath.Join(".aiw", "context"))
 	if err != nil {
 		report.add("context-store", "fail", err.Error())

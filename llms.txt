@@ -38,6 +38,7 @@
 ## Bundled Agent Skills
 
 - [aiw](skills/aiw/SKILL.md): Unified AIW Skill, with on-demand init, Change and Context references.
+- [Session archive](skills/aiw/references/archive-session.md): Opt-in ADR and milestone capture, context verification, and reversible harness session archival.
 - [lint](docs/reference/cli.md#agent-repo-静态-lint): Offline Agent Repo hygiene; P0 blocks, P1 advises, --fix only repairs AIW's managed block.
 - Global rules: compatibility-frozen `aiw rules`; migrated snapshots use `sync-ai-context rules generate/check --source --profile -o`, with check --fix and one writer per snapshot.
 

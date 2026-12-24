@@ -61,13 +61,13 @@ AIW 不依据 `metadata` 改变 Git 或 worktree 行为，但会在 `aiw repo li
 
 ### v1.0.0 Skill 迁移
 
-v1.0.0 的 Skill 分发名称发生 breaking change。旧安装器参数、Agent 入口引用与 Skill 发现配置需要从 `aiw-init`、`aiw-reference`、`aiw-context` 迁移为唯一的 `aiw`。其三个 references 提供原初始化、跨仓工作流、Change Context 指引。
+v1.0.0 的 Skill 分发名称发生 breaking change。旧安装器参数、Agent 入口引用与 Skill 发现配置需要从 `aiw-init`、`aiw-reference`、`aiw-context` 迁移为唯一的 `aiw`。其四个 references 提供初始化、跨仓工作流、Change Context 与单会话归档指引。曾使用独立 `aiw-archive-session` 入口的项目也迁移至 `aiw`。
 
 待 v1.0.0 制品与相应 Skill 源发布后：
 
 1. 按项目原有包管理器或经校验的 bootstrap 更新 AIW 版本锁到 v1.0.0。
-2. 用原 Skill 安装器在项目范围安装 `aiw`（社区安装器可用 `npx skills add KiritoKing/aiw-cli --skill aiw --agent universal --copy --yes`），确认入口和三个 references 完整。
-3. 将调用或配置中的旧三名称统一改为 `aiw`。已有旧 Skill 文件及自定义改动保留，确认新入口及自定义内容后由项目维护者处理旧入口，CLI 不会自动删除或覆盖它们。
+2. 用原 Skill 安装器在项目范围安装 `aiw`（社区安装器可用 `npx skills add KiritoKing/aiw-cli --skill aiw --agent universal --copy --yes`），确认入口和四个 references 完整。已启用 Context 的旧项目也可执行 `aiw context enable` 补装统一 Skill；旧文件原样保留。
+3. 将调用或配置中的旧入口名称统一改为 `aiw`。已有旧 Skill 文件及自定义改动保留，确认新入口及自定义内容后由项目维护者处理旧入口，CLI 不会自动删除或覆盖它们。
 4. 执行 `aiw agents sync`、`aiw lint --json`，核对托管块和项目配置。Context 仍由 `context.enabled` 控制，原 v1 活跃上下文与归档继续使用。
 
 全局规则迁移独立进行。新写入入口为 `sync-ai-context rules generate/check --source ... --profile ... -o ...`（`check --fix` 支持修复）；同一输出快照只选择一个写入者。v1.0.0 保留 `aiw rules` 完整兼容，双端验收且至少经历一个兼容版本后再评估移除。
@@ -100,6 +100,10 @@ context:
   archiveDir: .aiw/archive   # 不可变 ZIP 归档输出目录
   closeGate: true            # change close 时阻止未归档的活跃上下文
 ```
+
+### 单会话软归档
+
+Change 仍在进行时，可按 [会话归档 reference](../../skills/aiw/references/archive-session.md) 将已确认的 ADR 和交付里程碑写入活跃 Context。`aiw context check --json` 必须成功退出且返回 `status: ok`，再通过当前 Harness 已验证的可逆归档能力归档目标会话。缺少归档能力时保留 Context 记录。整份 Change 的 ZIP 归档仍由 `aiw context archive` 负责。
 
 ### L0 / L1 / L2 渐进式召回模型
 

@@ -83,6 +83,35 @@ func TestLintP0AndRedaction(t *testing.T) {
 	}
 }
 
+func TestLintEnvironmentReferencesAllowFix(t *testing.T) {
+	root := lintFixture(t)
+	writeContextFixture(t, root, "scripts/setup.sh", "export ACCESS_TOKEN=\"$ACCESS_TOKEN\"\nexport PASSWORD=\"${SERVICE_PASSWORD}\"\n")
+	writeContextFixture(t, root, "config.json", `{"access_token":"$SERVICE_ACCESS_TOKEN","password":"${SERVICE_PASSWORD}"}`)
+	writeContextFixture(t, root, "AGENTS.md", agentStart+"\nold\n"+agentEnd+"\n")
+	result := lintResult(t, root, 0, "--fix")
+	if len(result.Fixed) != 1 || len(result.Findings) != 0 {
+		t.Fatalf("references blocked managed repair: %+v", result)
+	}
+	// A reference must not hide a separate generic assignment or recognizable signature.
+	for _, synthetic := range []string{"password=" + strings.Repeat("a", 15), "ghp_" + strings.Repeat("a", 25)} {
+		writeContextFixture(t, root, "scripts/setup.sh", "export ACCESS_TOKEN=\"$ACCESS_TOKEN\"\n"+synthetic+"\n")
+		writeContextFixture(t, root, "AGENTS.md", agentStart+"\nold\n"+agentEnd+"\n")
+		result = lintResult(t, root, 1, "--fix")
+		if len(result.Fixed) != 0 || !bytes.Contains(readContextFixture(t, root, "AGENTS.md"), []byte("old")) {
+			t.Fatal("literal credential did not block repair")
+		}
+		found := false
+		for _, finding := range result.Findings {
+			if finding.ID == "credential" && finding.Severity == "P0" {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatal("literal credential was not detected")
+		}
+	}
+}
+
 func TestLintP1(t *testing.T) {
 	root := lintFixture(t)
 	writeContextFixture(t, root, "aiw.yaml", "version: 1\nname: test\nbase: main\nrepos:\n  api:\n    remote: https://example.invalid/api.git\n    base: main\n")

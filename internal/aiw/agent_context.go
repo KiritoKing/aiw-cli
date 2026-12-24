@@ -83,6 +83,7 @@ func updateAgentBlock(original []byte) ([]byte, error) {
 const agentContextRules = `## Change Context (opt-in)
 
 - Start with aiw context brief or .aiw/context/index.md; recall only relevant slices, record milestones and topics, and verify state on handoff.
+- Before soft-archiving a session, follow the aiw archive-session reference.
 - Promote durable knowledge only with evidence; run aiw context check and archive before close.`
 
 func updateAgentBlockWithRules(original []byte, rules string) ([]byte, error) {

@@ -85,7 +85,7 @@ func (r commandEnv) installProjectSkills(root string, optIn bool) error {
 		if !bytes.Contains(data, []byte(skillCompatibilityMarker)) {
 			return fmt.Errorf("npx installed an outdated %s; publish the Go-worktree AIW skills before using the public source, or use --skip-skills and your own installer", name)
 		}
-		for _, reference := range []string{"init.md", "reference.md", "context.md"} {
+		for _, reference := range []string{"init.md", "reference.md", "context.md", "archive-session.md"} {
 			rel := filepath.Join(".agents", "skills", name, "references", reference)
 			path, err := contextSafePath(root, rel)
 			if err != nil {

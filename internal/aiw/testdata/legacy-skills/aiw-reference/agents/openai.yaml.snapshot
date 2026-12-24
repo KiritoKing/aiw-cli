@@ -1,0 +1,4 @@
+interface:
+  display_name: "AIW Reference"
+  short_description: "Assemble business worktrees in a Change"
+  default_prompt: "Use $aiw-reference to materialize and inspect the business repositories selected for this Change."

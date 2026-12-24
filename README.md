@@ -45,7 +45,7 @@ AIW 是一个面向多仓库研发与 AI Coding Agent 的轻量级 Go CLI（同�
 
 - **按业务语义聚合仓库**：以业务域（如 `account-stack`、`checkout-domain`）为单元建立持久的 Agent Repo，通过 `metadata` 记录各仓职责与标签，新需求到来时 Agent 可依据上下文灵活挑选关联业务仓。
 - **统一承载业务通用能力**：集中管理托管跨仓协作规范（`AGENTS.md`）、团队业务 Skills（`.agents/skills/`）与常青业务文档（`docs/`）。
-- **渐进式 Change Context（可选）**：通过 `aiw context` 在同一 Change worktree 内跨会话、跨 Harness 沉淀需求、决策、外部资产、阻塞项与分仓切片；支持只读交接摘要导出（`aiw context handoff`）、离线 `o200k_base` Token 预算检查、凭据扫描、严格反哺筛选与不可变 ZIP 归档。
+- **渐进式 Change Context（可选）**：通过 `aiw context` 在同一 Change worktree 内跨会话、跨 Harness 沉淀需求、决策、外部资产、阻塞项与分仓切片；支持只读交接摘要导出（`aiw context handoff`）、离线 `o200k_base` Token 预算检查、凭据扫描、严格反哺筛选与不可变 ZIP 归档。统一 Skill 支持[单会话 ADR 沉淀与 Harness 软归档](./skills/aiw/references/archive-session.md)，通过 Context 校验后执行。
 
 > 详细说明见 [Agent Repo 与 Change Context 指南](./docs/guides/agent-repo.md)。
 

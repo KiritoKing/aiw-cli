@@ -102,9 +102,9 @@ AIW 与上层控制面遵循严格的边界分工：
 
 ## 4. 内置 Agent Skills
 
-AIW 随源码与 Go 二进制内置唯一入口 [aiw](../../skills/aiw/SKILL.md)，按任务读取 [初始化](../../skills/aiw/references/init.md)、[跨仓 Change](../../skills/aiw/references/reference.md) 和 [Change Context](../../skills/aiw/references/context.md) reference。入口包含兼容标记 `<!-- AIW-GO-WORKTREE-V1 -->`，Context 仍由 `context.enabled` 启用。
+AIW 随源码与 Go 二进制内置唯一入口 [aiw](../../skills/aiw/SKILL.md)，按任务读取 [初始化](../../skills/aiw/references/init.md)、[跨仓 Change](../../skills/aiw/references/reference.md)、[Change Context](../../skills/aiw/references/context.md) 和 [单会话归档](../../skills/aiw/references/archive-session.md) reference。入口包含兼容标记 `<!-- AIW-GO-WORKTREE-V1 -->`，Context 仍由 `context.enabled` 启用。
 
-已安装旧三份 Skill 的 Agent Repo 由原安装器在授权后迁移，AIW 保留原有文件。默认安装使用社区 CLI；无 Node/npx 时使用内置副本。现有仓执行 `aiw agents sync` 更新托管块，并用 `aiw lint --json` 检查。
+已安装旧版 Skill 的 Agent Repo 由原安装器在授权后迁移，AIW 保留原有文件。默认安装使用社区 CLI；无 Node/npx 时使用内置副本。已启用 Context 的旧仓可用 `aiw context enable` 补装完整统一 Skill。现有仓执行 `aiw agents sync` 更新托管块，并用 `aiw lint --json` 检查。
 
 ## 5. 并发与锁语义
 

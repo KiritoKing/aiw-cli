@@ -215,7 +215,7 @@ func TestNpxSkillInstallerArguments(t *testing.T) {
 	root, bin := t.TempDir(), t.TempDir()
 	for name, script := range map[string]string{
 		"node": "#!/bin/sh\nexit 0\n",
-		"npx":  "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$AIW_NPX_ARGS\"\n/bin/mkdir -p .agents/skills/aiw/references\nprintf '%s\\n' 'AIW-GO-WORKTREE-V1' > .agents/skills/aiw/SKILL.md\n/usr/bin/touch .agents/skills/aiw/references/init.md .agents/skills/aiw/references/reference.md .agents/skills/aiw/references/context.md\n",
+		"npx":  "#!/bin/sh\nprintf '%s\\n' \"$@\" > \"$AIW_NPX_ARGS\"\n/bin/mkdir -p .agents/skills/aiw/references\nprintf '%s\\n' 'AIW-GO-WORKTREE-V1' > .agents/skills/aiw/SKILL.md\n/usr/bin/touch .agents/skills/aiw/references/init.md .agents/skills/aiw/references/reference.md .agents/skills/aiw/references/context.md .agents/skills/aiw/references/archive-session.md\n",
 	} {
 		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0755); err != nil {
 			t.Fatal(err)
@@ -234,6 +234,24 @@ func TestNpxSkillInstallerArguments(t *testing.T) {
 	want := "--yes\nskills\nadd\nKiritoKing/aiw-cli\n--skill\naiw\n--agent\nuniversal\n--copy\n--yes\n"
 	if string(got) != want {
 		t.Fatalf("unexpected npx arguments:\n%s", got)
+	}
+}
+
+func TestNpxRejectsMissingArchiveReference(t *testing.T) {
+	root, bin := t.TempDir(), t.TempDir()
+	for name, script := range map[string]string{
+		"node": "#!/bin/sh\nexit 0\n",
+		"npx": "#!/bin/sh\n/bin/mkdir -p .agents/skills/aiw/references\n" +
+			"printf '%s\\n' 'AIW-GO-WORKTREE-V1' > .agents/skills/aiw/SKILL.md\n" +
+			"/usr/bin/touch .agents/skills/aiw/references/init.md .agents/skills/aiw/references/reference.md .agents/skills/aiw/references/context.md\n",
+	} {
+		if err := os.WriteFile(filepath.Join(bin, name), []byte(script), 0755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("PATH", bin)
+	if err := testEnv().installSkills(root); err == nil || !strings.Contains(err.Error(), "archive-session.md") {
+		t.Fatalf("expected missing archive reference error, got %v", err)
 	}
 }
 

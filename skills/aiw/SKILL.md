@@ -12,7 +12,7 @@ The control plane owns Agent Repo worktrees and sessions. AIW owns its business 
 - Check `aiw --help`, `aiw doctor --json` and `aiw lint --json` for local prerequisites and issues.
 - For initialization, registration, version locking, or skill setup, read [init.md](references/init.md).
 - For Change selection, materialization, readiness, repair, workspace sync, or close, read [reference.md](references/reference.md).
-- When `context.enabled: true` in `aiw.yaml`, read [context.md](references/context.md) for session start, record, recall, handoff and archive.
+- When `context.enabled: true` in `aiw.yaml`, read [context.md](references/context.md) for session start, record, recall, handoff and Change archive. For single-session soft archive with Context enabled, read [archive-session.md](references/archive-session.md).
 - Dispatch business work only after materialization reports ready. Verify Git status, diff and delivery in every selected repo separately.
 - Before close, verify worktree safety and archive enabled context. The control plane removes the root only after close succeeds.
 - Keep credentials outside project context. `aiw lint --fix` affects only the AIW-managed AGENTS block; other findings require review.

@@ -1,24 +1,22 @@
 # AIW Handoff
 
-2026-12-24 · v1.0.0 release candidate / Agent Repo lint / unified Skill
+2026-12-24 · v1.0.0 unified Skill, lint and session archive integration (#5 into #6)
 
 ## Scope
 
-- Breaking change: the distribution and discovery names `aiw-init`, `aiw-reference` and `aiw-context` converge on the unified `aiw` Skill. See the [migration guide](docs/guides/agent-repo.md#v100-skill-迁移).
-- Existing installed Skill files and user changes are preserved. Agent Repo Context v1 data, existing CLI commands and the opt-in behavior remain compatible.
-- `aiw lint` adds an offline, read-only default hygiene gate with P0 blocking, P1 advisory findings and an explicit, guarded `--fix` for AIW's AGENTS.md block. The full contract is in the [design record](docs/2026-12-24-lint-and-skill-slim.md).
-- `aiw rules` retains its compatibility contract while global-rule maintenance can migrate to `sync-ai-context rules generate/check`. Use one writer per snapshot; retirement requires dual-end acceptance and at least one compatibility release.
-- Main and four platform npm packages are pinned to 1.0.0, using optionalDependencies with no installation scripts. The existing tag-gated release mechanism is preserved.
+- Preserve both PR histories through a normal merge. The single `aiw` Skill includes on-demand `references/archive-session.md`, with ADR and milestone recording, successful `context check` (`status: ok`) and reversible Harness session archive. Context remains opt-in, and Change-level ZIP archival is separate. See [integration design](docs/2026-12-24-archive-session-unified.md) and [migration guide](docs/guides/agent-repo.md#v100-skill-迁移).
+- The old independent Skill directories and existing Context v1 data remain compatible and are preserved during migration. Doctor warns about a missing archive reference, and the community installer checks that all four references are present. The bundled fallback preserves custom files.
+- Offline `aiw lint` remains P0/P1 and read-only by default. Its credential scanner accepts environment references while retaining literal and signature detection; `--fix` is limited to the managed AGENTS block.
+- `aiw rules` remains compatibility-frozen. Main and platform npm packages are pinned to 1.0.0; the tag-gated release mechanism is unchanged.
 
-## Verification
+## Local verification
 
-- `go test ./...` and `go test -race -timeout 5m ./...` passed; `go vet ./...` passed.
-- Node wrapper suite passed 9/9. `AIW_VERSION=v1.0.0 scripts/build-release.sh` cross-built all four targets; `node scripts/package-npm.mjs --version v1.0.0 --pack` created five tarballs. Publish dry-run and SHA-256 verification passed.
-- macOS arm64 installed local tarballs with `npm install --ignore-scripts --offline`. Version, lint exit codes 0/1, fix/idempotence, unified Skill fallback and legacy rules exit code 2 passed.
-- Offline o200k_base counts for automatically loaded Skill entrypoints fell from 1846 to 305 by default and from 2403 to 305 with Context. Managed AGENTS blocks fell from 238 to 153 and 447 to 210 tokens respectively. References remain available on demand.
-- The v1.0.0 candidate is intended for review; registry publication and release tagging are separate actions.
+- `go test ./...` PASS (434.659s with system Git; final tree rerun 172.521s with Command Line Tools Git). `go test -race -timeout 5m ./...` initially timed out in a lifecycle Git subprocess at the suite's 5-minute limit; rerun with Command Line Tools Git on PATH and `AIW_GIT` PASS (206.213s). `go vet ./...` PASS.
+- Node wrapper tests PASS 9/9. `AIW_VERSION=v1.0.0 scripts/build-release.sh` PASS for four targets; five npm tarballs, exact optional dependencies, zero install hooks, dry-run publish and native macOS arm64 offline `--ignore-scripts` installation/version/help PASS.
+- Historical fixture files verified byte-for-byte against `1dd88aa1158dcd688821041d6f26dad3e5836c65`, the parent of PR #5. Automated migration covers bundled and community-fallback installation, repeated enable, original Skill bytes, active Context, user rules, doctor warn-to-pass, and `status: ok`. The actual old binary built from that commit also initialized a legacy project and migrated successfully with the new binary. New default/opt-in projects, literal credential rejection and environment-reference lint fix PASS.
+- Relative documentation links and staged diff checks PASS. No live Harness session archive was invoked in testing.
 
-## Remaining checks
+## Remaining validation at commit time
 
-- PR CI, official Release and npm publication, registry installation, and execution on the other target platforms.
-- Migrate existing Skill consumers through their own installer and validate the new entrypoint before removing old locally installed files.
+- PR #6 latest-head CI and merge to `master`, then verify ancestry of the original #5 and #6 heads on the default branch. Linux x64 package smoke is covered by PR CI; native Linux arm64/Darwin x64 execution and registry installation are pending.
+- Release is a separate, tag-gated operation. No tag or actual npm publication is included in this delivery.
