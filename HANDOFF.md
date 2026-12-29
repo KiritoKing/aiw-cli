@@ -1,5 +1,11 @@
 # AIW Handoff
 
+2026-12-29 · npm Trusted Publishing
+
+- `publish-npm` uses Node 24, checks for npm >= 11.5.1 and authenticates through GitHub Actions OIDC. The existing packaging and provenance commands are unchanged; `setup-node` no longer writes token-based registry configuration.
+- Local YAML and version-guard checks, Node wrapper tests (9/9), `go test ./...`, `go vet ./...` and four-platform release build passed. A mocked npm executable verified five-package order, repository metadata, inherited environment and `--provenance` without publishing.
+- The main npm package exists; the four platform packages returned 404 on 2026-12-29. Their initial manual publication and Trusted Publisher configuration for all five packages are still required. OIDC exchange and actual publication were not tested.
+
 2026-12-24 · v1.0.0 unified Skill, lint and session archive integration (#5 into #6)
 
 ## Scope
@@ -7,7 +13,7 @@
 - Preserve both PR histories through a normal merge. The single `aiw` Skill includes on-demand `references/archive-session.md`, with ADR and milestone recording, successful `context check` (`status: ok`) and reversible Harness session archive. Context remains opt-in, and Change-level ZIP archival is separate. See [integration design](docs/2026-12-24-archive-session-unified.md) and [migration guide](docs/guides/agent-repo.md#v100-skill-迁移).
 - The old independent Skill directories and existing Context v1 data remain compatible and are preserved during migration. Doctor warns about a missing archive reference, and the community installer checks that all four references are present. The bundled fallback preserves custom files.
 - Offline `aiw lint` remains P0/P1 and read-only by default. Its credential scanner accepts environment references while retaining literal and signature detection; `--fix` is limited to the managed AGENTS block.
-- `aiw rules` remains compatibility-frozen. Main and platform npm packages are pinned to 1.0.0; the tag-gated release mechanism is unchanged.
+- `aiw rules` remains compatibility-frozen. Main and platform npm packages are pinned to 1.0.0; the tag-gated release trigger is unchanged.
 
 ## Local verification
 
@@ -18,5 +24,5 @@
 
 ## Remaining validation at commit time
 
-- PR #6 latest-head CI and merge to `master`, then verify ancestry of the original #5 and #6 heads on the default branch. Linux x64 package smoke is covered by PR CI; native Linux arm64/Darwin x64 execution and registry installation are pending.
+- Linux x64 package smoke is covered by PR CI; native Linux arm64/Darwin x64 execution and registry installation are pending.
 - Release is a separate, tag-gated operation. No tag or actual npm publication is included in this delivery.

@@ -33,7 +33,7 @@
 - 采用 `optionalDependencies` 平台二进制包模式（零 `postinstall`、零运行时依赖）：主包声明 `@chlrc/aiw-darwin-arm64`、`@chlrc/aiw-darwin-x64`、`@chlrc/aiw-linux-arm64`、`@chlrc/aiw-linux-x64` 精确版本；Go `CGO_ENABLED=0` 静态二进制在 Linux 上同时兼容 glibc 与 musl。
 - `scripts/package-npm.mjs` 消费 `scripts/build-release.sh` 产出的 `dist/aiw-*`，同步版本并暂存全部 5 个包到 `dist/npm/`（支持 `--pack` 生成 `.tgz` 与 `manifest.json`）。
 - `scripts/publish-npm.mjs` 严格按「先 4 个平台子包，后主包 `@chlrc/aiw`」顺序发布，支持 `--dry-run`、`--tag`、`--registry`、`--provenance` 与 `--ignore-existing`。
-- `.github/workflows/ci.yml` 在 PR/`master` 上验证 Go 测试、vet、四平台交叉编译、npm 启动器单测，以及 `--ignore-scripts --offline` 本地 tarball 安装冒烟测试；`v*` tag 在创建 GitHub Release（`.tar.gz` + `checksums.txt`）后运行 `publish-npm` 任务（需配置仓库 Secret `NPM_TOKEN`，缺失时打印 warning 并跳过）。
+- `.github/workflows/ci.yml` 在 PR/`master` 上验证 Go 测试、vet、四平台交叉编译、npm 启动器单测，以及 `--ignore-scripts --offline` 本地 tarball 安装冒烟测试；`v*` tag 在创建 GitHub Release（`.tar.gz` + `checksums.txt`）后运行 `publish-npm` 任务，通过 npm Trusted Publishing 的 GitHub Actions OIDC 发布，需在各 npm 包配置对应的 Trusted Publisher。
 
 ### 文档组织
 
