@@ -109,17 +109,21 @@ jobs:
           path: dist
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-          registry-url: 'https://registry.npmjs.org'
+          node-version: '24'
+          check-latest: true
+      - name: Check Node.js and npm versions
+        run: |
+          node -v
+          npm_version="$(npm -v)"
+          echo "$npm_version"
+          if [[ "$(printf '%s\n' '11.5.1' "$npm_version" | sort -V | head -n1)" != '11.5.1' ]]; then
+            echo '::error::npm >= 11.5.1 is required for trusted publishing'
+            exit 1
+          fi
       - name: Stage and publish @chlrc/aiw packages
         env:
           AIW_VERSION: ${{ github.ref_name }}
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
-          if [[ -z "${NODE_AUTH_TOKEN:-}" ]]; then
-            echo "::warning::NPM_TOKEN secret is not configured; skipping npm publish for ${AIW_VERSION}. Add NPM_TOKEN in repository secrets or publish manually via scripts/publish-npm.mjs."
-            exit 0
-          fi
           node scripts/package-npm.mjs --version "$AIW_VERSION"
           node scripts/publish-npm.mjs --provenance --ignore-existing
